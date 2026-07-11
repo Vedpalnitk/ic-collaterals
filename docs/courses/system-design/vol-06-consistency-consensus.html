@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>System Design Series · Vol 06 · Consistency & Consensus</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&family=IBM+Plex+Sans:ital,wght@0,300..700;1,300..700&family=JetBrains+Mono:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --deep-blue:#182534; --blue:#007CC3; --lt-blue:#3699DA; --pavement:#404040;
+  --stone:#A7A9AC; --slate:#6D6E71; --tint-blue:#E6F2FA; --tint-stone:#F0F0F1;
+  --rule:#D6DCEA; --white:#FFFFFF;
+  --sev-high:#C0392B; --sev-med:#E67E22; --sev-low:#27AE60;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:Arial,Helvetica,sans-serif;color:var(--pavement);background:var(--white);font-size:15px;line-height:1.65;}
+
+/* ============ COVER PAGE ============ */
+.cover{min-height:100vh;background:var(--deep-blue);color:var(--white);display:flex;flex-direction:column;justify-content:space-between;padding:56px 72px;page-break-after:always;}
+.cover-top{display:flex;justify-content:space-between;align-items:flex-start;}
+.cover-series{font-size:12px;letter-spacing:4px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;}
+.cover-vol-badge{font-size:12px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;}
+.cover-mid{margin:40px 0;}
+.cover-volnum{font-size:110px;font-weight:bold;color:var(--lt-blue);line-height:1;opacity:.9;}
+.cover-title{font-size:64px;font-weight:bold;line-height:1.08;margin:18px 0 14px;max-width:900px;}
+.cover-subtitle{font-size:22px;color:var(--lt-blue);font-weight:bold;margin-bottom:22px;}
+.cover-lead{font-size:16px;color:#c9d3dc;max-width:760px;line-height:1.7;}
+.cover-throughline{margin-top:26px;padding:16px 22px;border-left:4px solid var(--lt-blue);background:rgba(54,153,218,.08);max-width:760px;font-size:15px;font-style:italic;color:#dbe6ef;}
+.cover-meta{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);margin-top:44px;}
+.cover-meta div{background:var(--deep-blue);padding:16px 18px;}
+.cover-meta .k{font-size:10px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;margin-bottom:6px;}
+.cover-meta .v{font-size:14px;font-weight:bold;color:var(--white);}
+.cover-foot{display:flex;justify-content:space-between;align-items:center;margin-top:40px;font-size:12px;color:var(--stone);letter-spacing:2px;text-transform:uppercase;}
+
+/* ============ LAYOUT GRID ============ */
+.grid{display:grid;grid-template-columns:280px 1fr;min-height:100vh;}
+nav.toc{background:var(--deep-blue);color:var(--white);padding:36px 0;position:sticky;top:0;height:100vh;overflow-y:auto;}
+nav.toc .toc-title{padding:0 26px 14px;font-size:11px;letter-spacing:3px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:12px;}
+nav.toc a{display:block;padding:7px 26px;color:#c9d3dc;text-decoration:none;font-size:12.5px;line-height:1.4;border-left:3px solid transparent;}
+nav.toc a:hover{background:rgba(54,153,218,.14);color:var(--white);border-left-color:var(--lt-blue);}
+nav.toc a .n{color:var(--lt-blue);font-weight:bold;margin-right:8px;}
+main{padding:56px 64px 80px;max-width:1060px;}
+
+/* ============ SECTION STRUCTURE ============ */
+section{margin-bottom:64px;}
+.sec-eyebrow{font-size:11px;letter-spacing:4px;color:var(--blue);text-transform:uppercase;font-weight:bold;margin-bottom:8px;}
+h2{font-size:30px;color:var(--pavement);margin-bottom:14px;line-height:1.2;}
+h3{font-size:19px;color:var(--pavement);margin:26px 0 10px;}
+h4{font-size:15px;color:var(--blue);margin:20px 0 8px;text-transform:uppercase;letter-spacing:1px;}
+p{margin-bottom:13px;max-width:860px;}
+strong{color:var(--pavement);}
+em{color:var(--slate);}
+ul,ol{margin:0 0 14px 24px;max-width:840px;}
+li{margin-bottom:7px;}
+.lead{font-size:17px;color:var(--slate);line-height:1.7;max-width:860px;margin-bottom:20px;}
+
+/* ============ COMPONENTS ============ */
+.callout{border-left:4px solid var(--blue);background:var(--tint-blue);padding:16px 20px;margin:18px 0;max-width:860px;}
+.callout .c-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:6px;}
+.callout.warn{border-left-color:var(--sev-med);background:#FDF3E7;}
+.callout.warn .c-label{color:var(--sev-med);}
+.callout.key{border-left-color:var(--deep-blue);background:var(--tint-stone);}
+.callout.key .c-label{color:var(--deep-blue);}
+
+.xref{display:inline-block;background:var(--tint-blue);color:var(--blue);font-size:11px;font-weight:bold;letter-spacing:1px;padding:2px 10px;border:1px solid var(--lt-blue);border-radius:10px;white-space:nowrap;}
+
+table{border-collapse:collapse;width:100%;max-width:900px;margin:16px 0 22px;font-size:13.5px;}
+th{background:var(--pavement);color:var(--white);text-align:left;padding:10px 14px;font-size:11px;letter-spacing:2px;text-transform:uppercase;}
+td{padding:10px 14px;border:1px solid var(--rule);vertical-align:top;}
+tr:nth-child(even) td{background:var(--tint-blue);}
+table.neutral tr:nth-child(even) td{background:var(--tint-stone);}
+td .mono{font-family:var(--mono);font-size:12.5px;color:var(--deep-blue);font-weight:bold;}
+
+.stage-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0;}
+.stage{background:var(--tint-stone);border-top:4px solid var(--lt-blue);padding:14px;font-size:12.5px;}
+.stage .s-num{font-size:22px;font-weight:bold;color:var(--lt-blue);font-style:italic;}
+.stage .s-title{font-weight:bold;margin:6px 0 6px;color:var(--pavement);font-size:13px;}
+
+.scenario{border:1px solid var(--rule);border-left:6px solid var(--blue);padding:20px 24px;margin:22px 0;max-width:900px;background:var(--white);}
+.scenario.adv{border-left-color:var(--deep-blue);}
+.scenario .sc-tag{display:inline-block;font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);padding:3px 12px;margin-bottom:10px;}
+.scenario.adv .sc-tag{background:var(--deep-blue);}
+.scenario h3{margin-top:4px;}
+
+.worked{background:var(--tint-stone);border:1px solid var(--rule);padding:26px 30px;margin:24px 0;max-width:920px;}
+.worked .w-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);display:inline-block;padding:4px 14px;margin-bottom:14px;}
+.worked .w-step{display:flex;gap:16px;margin-bottom:14px;}
+.worked .w-step .n{flex:0 0 34px;height:34px;border-radius:50%;background:var(--blue);color:var(--white);font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.worked .w-step .t{flex:1;font-size:14px;}
+.math{font-family:var(--mono);background:var(--white);border:1px solid var(--rule);padding:12px 16px;font-size:13px;color:var(--deep-blue);margin:10px 0;display:block;overflow-x:auto;}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0;max-width:920px;}
+.kpi{background:var(--white);border:1px solid var(--rule);border-top:4px solid var(--blue);padding:16px;}
+.kpi .k-num{font-size:30px;font-weight:bold;color:var(--blue);line-height:1.1;}
+.kpi .k-cap{font-size:11.5px;color:var(--slate);margin-top:6px;line-height:1.4;}
+
+.glossary dt{font-weight:bold;color:var(--blue);margin-top:14px;font-size:14.5px;}
+.glossary dd{margin-left:0;font-size:13.5px;color:var(--pavement);max-width:840px;}
+
+.ref-block{border:1px solid var(--rule);padding:14px 18px;margin-bottom:10px;max-width:880px;background:var(--white);}
+.ref-block .r-num{color:var(--blue);font-weight:bold;margin-right:10px;}
+.ref-block .r-src{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--slate);}
+.ref-block .r-title{font-weight:bold;font-size:14px;margin:2px 0;}
+.ref-block .r-url{font-family:var(--mono);font-size:12px;color:var(--lt-blue);word-break:break-all;}
+
+/* ============ ANIMATED DIAGRAMS ============ */
+.anim-frame{border:1px solid var(--rule);background:var(--white);padding:22px 24px 14px;margin:22px 0;max-width:920px;}
+.anim-frame .a-title{font-size:11px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:4px;}
+.anim-frame .a-sub{font-size:12.5px;color:var(--slate);margin-bottom:14px;}
+.anim-frame svg{width:100%;height:auto;display:block;}
+.anim-frame .a-caption{font-size:11.5px;color:var(--slate);margin-top:10px;border-top:1px solid var(--rule);padding-top:8px;}
+.anim-badge{display:inline-block;font-size:9px;letter-spacing:2px;color:var(--white);background:var(--lt-blue);padding:2px 8px;margin-left:8px;vertical-align:middle;border-radius:8px;}
+
+/* packet dot travelling the request path */
+@keyframes pkt-req{
+  0%{transform:translate(0,0);opacity:0;}
+  4%{opacity:1;}
+  22%{transform:translate(170px,0);}
+  38%{transform:translate(340px,0);}
+  40%{transform:translate(340px,0);}
+  58%{transform:translate(510px,0);}
+  60%{transform:translate(510px,0);}
+  78%{transform:translate(680px,0);}
+  96%{opacity:1;}
+  100%{transform:translate(680px,0);opacity:0;}
+}
+@keyframes pkt-resp{
+  0%,50%{transform:translate(680px,42px);opacity:0;}
+  54%{opacity:1;}
+  70%{transform:translate(453px,42px);}
+  85%{transform:translate(227px,42px);}
+  96%{opacity:1;}
+  100%{transform:translate(0,42px);opacity:0;}
+}
+.pkt-req{animation:pkt-req 6s linear infinite;}
+.pkt-resp{animation:pkt-resp 6s linear infinite;}
+@keyframes node-pulse{0%,100%{stroke-width:1.5;}50%{stroke-width:3.5;}}
+.node-live rect{animation:node-pulse 3s ease-in-out infinite;}
+
+/* latency ladder bars grow */
+@keyframes bar-grow{from{width:0;}to{width:var(--bw);}}
+.lat-row{display:flex;align-items:center;gap:14px;margin-bottom:9px;max-width:920px;}
+.lat-row .l-label{flex:0 0 300px;font-size:12.5px;text-align:right;color:var(--pavement);}
+.lat-row .l-track{flex:1;background:var(--tint-stone);height:20px;position:relative;}
+.lat-row .l-bar{height:100%;background:var(--blue);width:var(--bw);animation:bar-grow 1.6s ease-out both;}
+.lat-row.hi .l-bar{background:var(--lt-blue);}
+.lat-row .l-val{flex:0 0 110px;font-family:var(--mono);font-size:12px;color:var(--deep-blue);font-weight:bold;}
+
+/* scaling stages cycle-highlight */
+@keyframes stage-cycle{0%,100%{background:var(--tint-stone);border-top-color:var(--stone);}12%,22%{background:var(--tint-blue);border-top-color:var(--blue);}}
+.scale-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0;}
+.scale-strip .st{background:var(--tint-stone);border-top:4px solid var(--stone);padding:12px;font-size:11.5px;animation:stage-cycle 12s ease-in-out infinite;}
+.scale-strip .st:nth-child(1){animation-delay:0s;}
+.scale-strip .st:nth-child(2){animation-delay:2s;}
+.scale-strip .st:nth-child(3){animation-delay:4s;}
+.scale-strip .st:nth-child(4){animation-delay:6s;}
+.scale-strip .st:nth-child(5){animation-delay:8s;}
+.scale-strip .st:nth-child(6){animation-delay:10s;}
+.scale-strip .st .t{font-weight:bold;font-size:12px;color:var(--pavement);margin-bottom:4px;}
+
+/* dataflow dash animation for pipeline lines */
+@keyframes dashflow{to{stroke-dashoffset:-40;}}
+.flowline{stroke:#3699DA;stroke-width:2.5;stroke-dasharray:7 5;animation:dashflow 1.4s linear infinite;fill:none;}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media print{
+  *{animation:none !important;}
+  nav.toc{display:none;}
+  .grid{display:block;}
+  main{padding:30px;}
+  .cover{page-break-after:always;}
+  section{page-break-inside:avoid;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr;}
+  nav.toc{position:static;height:auto;}
+  main{padding:32px 22px;}
+  .cover{padding:36px 26px;}
+  .cover-title{font-size:40px;}
+  .cover-meta{grid-template-columns:repeat(2,1fr);}
+  .stage-grid,.scale-strip,.kpi-row{grid-template-columns:repeat(2,1fr);}
+}
+
+/* ============ VOL 06 SPECIFIC ANIMATIONS ============ */
+/* quorum: write reaches 3 of 5, read overlaps */
+@keyframes qw{0%,100%{opacity:.25;}20%,60%{opacity:1;}}
+.qw1{animation:qw 6s ease-in-out infinite;}
+.qw2{animation:qw 6s ease-in-out infinite;animation-delay:.3s;}
+.qw3{animation:qw 6s ease-in-out infinite;animation-delay:.6s;}
+@keyframes qr{0%,45%,100%{opacity:.25;}60%,85%{opacity:1;}}
+.qr1{animation:qr 6s ease-in-out infinite;}
+.qr2{animation:qr 6s ease-in-out infinite;animation-delay:.2s;}
+/* raft heartbeat pulses leader -> followers */
+@keyframes hb{0%{transform:translate(0,0);opacity:0;}10%{opacity:1;}45%{transform:translate(200px,var(--hy));opacity:1;}60%{opacity:0;}100%{opacity:0;}}
+.hb{animation:hb 2.2s linear infinite;}
+
+/* ============ TECHNICAL FAMILY RE-SKIN (Fraunces · IBM Plex Sans · JetBrains Mono) ============ */
+:root{
+  --display:'Fraunces','Times New Roman',serif;
+  --body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;
+  --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+}
+body{font-family:var(--body);}
+.cover-volnum,.cover-title,h2,h3,.scenario h3,.worked h3,.kpi .k-num,.stage .s-num,.glossary dt{font-family:var(--display);}
+.cover-title{font-weight:400;letter-spacing:-0.005em;}
+.cover-volnum{font-weight:400;}
+h2,h3{font-weight:500;}
+.cover-subtitle{font-family:var(--display);font-style:italic;font-weight:400;}
+.lead{font-family:var(--display);font-style:italic;color:var(--slate);}
+.cover-series,.cover-vol-badge,.cover-meta .k,.cover-foot,.sec-eyebrow,h4,
+.callout .c-label,.anim-frame .a-title,.anim-badge,nav.toc .toc-title,
+nav.toc a .n,.scenario .sc-tag,.worked .w-label,.xref,.ref-block .r-src,
+.ref-block .r-url,th,thead th,td .mono,.math{font-family:var(--mono);}
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="cover-top">
+    <div class="cover-series">Self-Learning Primer Series &middot; System Design</div>
+    <div class="cover-vol-badge">Volume 06 &middot; of 14</div>
+  </div>
+  <div class="cover-mid">
+    <div class="cover-volnum">06</div>
+    <div class="cover-title">Consistency &amp; Consensus</div>
+    <div class="cover-subtitle">How machines agree &mdash; quorums, consensus, and transactions that span machines</div>
+    <p class="cover-lead">Five volumes have written IOUs against this one: "strong reads", "quorum writes", "sagas", "read-your-writes". Here the theory is paid in full &mdash; the consistency spectrum from linearizable to eventual, quorum arithmetic, Raft-class consensus, the session guarantees that make replication lag livable, why two-phase commit earned its reputation, and how sagas replace transactions that cannot exist. The volume where PACELC stops being an acronym and becomes engineering.</p>
+    <div class="cover-throughline">Every design is a trade-off made explicit &mdash; scale nothing you can't observe, fail nothing you can't recover, and automate nothing you can't govern.</div>
+  </div>
+  <div>
+    <div class="cover-meta">
+      <div><div class="k">Volume</div><div class="v">06 of 14</div></div>
+      <div><div class="k">Domain</div><div class="v">System Design</div></div>
+      <div><div class="k">Audience</div><div class="v">Consultants &amp; Architects</div></div>
+      <div><div class="k">Version</div><div class="v">1.0 &middot; Jul 2026</div></div>
+      <div><div class="k">Reading Time</div><div class="v">~65 minutes</div></div>
+    </div>
+    <div class="cover-foot"><span>Self-Learning Primer Series</span><span>Scroll to begin &darr;</span></div>
+  </div>
+</div>
+
+<div class="grid">
+<nav class="toc">
+  <div class="toc-title">Contents</div>
+  <a href="#s01"><span class="n">01</span>Why Machines Must Agree</a>
+  <a href="#s02"><span class="n">02</span>The Consistency Spectrum</a>
+  <a href="#s03"><span class="n">03</span>Quorums</a>
+  <a href="#s04"><span class="n">04</span>Consensus &mdash; Raft in Practice</a>
+  <a href="#s05"><span class="n">05</span>Living with Replication Lag</a>
+  <a href="#s06"><span class="n">06</span>Two-Phase Commit</a>
+  <a href="#s07"><span class="n">07</span>Sagas</a>
+  <a href="#s08"><span class="n">08</span>Time, Order &amp; Causality</a>
+  <a href="#s09"><span class="n">09</span>Worked Example A &middot; KYC Read Paths</a>
+  <a href="#s10"><span class="n">10</span>Worked Example B &middot; Payment Saga</a>
+  <a href="#s11"><span class="n">11</span>Worked Example C &middot; Multi-Region Call</a>
+  <a href="#s12"><span class="n">12</span>The Consultant's Lens</a>
+  <a href="#s13"><span class="n">13</span>Glossary</a>
+  <a href="#s14"><span class="n">14</span>References &amp; Reading Order</a>
+</nav>
+
+<main>
+
+<section id="s01">
+  <div class="sec-eyebrow">Section 01</div>
+  <h2>Why Machines Must Agree</h2>
+  <p class="lead">Replicate data for durability and reads (Vol 03), partition it for scale, and you inherit the distributed systems problem: multiple machines, each with a partial view, connected by a network that delays, drops, and partitions. "What is the current value?" stops having a free answer.</p>
+  <ul>
+    <li><strong>The adversary is ambiguity, not just failure.</strong> A node that doesn't respond might be dead, slow, or cut off &mdash; and no timeout distinguishes them. Every protocol in this volume is a way of making progress safely despite not knowing.</li>
+    <li><strong>Agreement is bought with round trips.</strong> Stronger guarantees require more coordination before answering &mdash; PACELC's else-clause, now with mechanisms attached. The design skill is buying exactly as much agreement as each flow needs (Vol 01's per-flow discipline).</li>
+    <li><strong>Two families of solution:</strong> <em>quorum overlap</em> (Section 03) makes reads and writes intersect so the latest value is always seen by someone in the read set; <em>consensus</em> (Section 04) elects a single authority so agreement becomes "ask the leader". Most production systems compose both.</li>
+  </ul>
+</section>
+
+<section id="s02">
+  <div class="sec-eyebrow">Section 02</div>
+  <h2>The Consistency Spectrum</h2>
+  <p class="lead">"Strong" and "eventual" are the endpoints of a graded spectrum. Each level is a promise about what readers may observe &mdash; and a price in latency and availability.</p>
+  <table>
+    <tr><th>Level</th><th>The promise</th><th>Price</th><th>FS fit</th></tr>
+    <tr><td><strong>Linearizable</strong> ("strong")</td><td>Every operation appears to occur at one instant; reads always see the latest committed write, system-wide</td><td>Coordination on the critical path; reduced availability under partition (CAP's C)</td><td>Sanctions state, limits, dual-control decisions, leader election itself</td></tr>
+    <tr><td><strong>Sequential / causal</strong></td><td>Everyone sees operations in an order consistent with cause and effect (no effect before its cause)</td><td>Metadata tracking; weaker than "latest" but preserves stories</td><td>Case timelines, conversation-like flows, activity feeds</td></tr>
+    <tr><td><strong>Session guarantees</strong></td><td>Per-client promises: read-your-writes, monotonic reads (Section 05)</td><td>Session routing/tokens; cheap and hugely practical</td><td>"I just updated the rating &mdash; show it to <em>me</em>" (Vol 01's KYC ask)</td></tr>
+    <tr><td><strong>Eventual</strong></td><td>Replicas converge, eventually; a read may be arbitrarily stale (bound it yourself)</td><td>Nearly free &mdash; the price is paid by consumers in staleness handling</td><td>Dashboards, analytics projections, search indexes &mdash; with a stated bound</td></tr>
+  </table>
+  <div class="callout key">
+    <div class="c-label">The consultant's translation</div>
+    Never let a client say "we need strong consistency" about a <em>platform</em>. The spectrum is chosen per flow (Vol 01, Worked C), and the two questions that place a flow are: <em>who is harmed by a stale read, and who is harmed by refusing to answer?</em> The first pushes up the spectrum, the second pushes down &mdash; where they balance is the requirement.
+  </div>
+</section>
+
+<section id="s03">
+  <div class="sec-eyebrow">Section 03</div>
+  <h2>Quorums <span class="anim-badge">Animated</span></h2>
+  <p class="lead">The quorum trick: write to W of N replicas, read from R of N, and if W + R &gt; N the two sets must overlap &mdash; every read set contains at least one replica with the latest write. Agreement by arithmetic.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">Quorum Overlap &mdash; N=5, W=3, R=3</div>
+    <div class="a-sub">The write lands on three replicas (pulse 1); the read consults three (pulse 2). With W+R=6 &gt; N=5, at least one replica &mdash; here R3 &mdash; is in both sets.</div>
+    <svg viewBox="0 0 860 200" xmlns="http://www.w3.org/2000/svg" aria-label="Animated quorum write and read overlap across five replicas">
+      <g class="qw1"><rect x="80" y="60" width="120" height="60" fill="#007CC3"/><text x="140" y="86" font-family="Arial" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">R1</text><text x="140" y="104" font-family="Arial" font-size="9" fill="#E6F2FA" text-anchor="middle">write</text></g>
+      <g class="qw2"><rect x="230" y="60" width="120" height="60" fill="#007CC3"/><text x="290" y="86" font-family="Arial" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">R2</text><text x="290" y="104" font-family="Arial" font-size="9" fill="#E6F2FA" text-anchor="middle">write</text></g>
+      <g><rect x="380" y="56" width="120" height="68" fill="#404040"/><text x="440" y="84" font-family="Arial" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">R3</text><text x="440" y="102" font-family="Arial" font-size="9" fill="#3699DA" text-anchor="middle">write + read</text><text x="440" y="114" font-family="Arial" font-size="8" fill="#A7A9AC" text-anchor="middle">the overlap</text></g>
+      <g class="qr1"><rect x="530" y="60" width="120" height="60" fill="#3699DA"/><text x="590" y="86" font-family="Arial" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">R4</text><text x="590" y="104" font-family="Arial" font-size="9" fill="#E6F2FA" text-anchor="middle">read</text></g>
+      <g class="qr2"><rect x="680" y="60" width="120" height="60" fill="#3699DA"/><text x="740" y="86" font-family="Arial" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">R5</text><text x="740" y="104" font-family="Arial" font-size="9" fill="#E6F2FA" text-anchor="middle">read</text></g>
+      <g class="qw3"><rect x="380" y="56" width="120" height="68" fill="none" stroke="#007CC3" stroke-width="3"/></g>
+      <g class="qr1"><rect x="380" y="56" width="120" height="68" fill="none" stroke="#3699DA" stroke-width="3" stroke-dasharray="6 4"/></g>
+      <text x="80" y="165" font-family="Arial" font-size="10.5" fill="#6D6E71">Write quorum (dark pulse) and read quorum (light pulse) each need 3 of 5 &mdash; any 3+3 selection shares a member.</text>
+    </svg>
+    <div class="a-caption">Tunable per operation: W=N,R=1 favours fast reads; W=1,R=N fast writes; W=R=majority balances. Drop to W+R&le;N and you have chosen eventual consistency &mdash; fine, if chosen knowingly.</div>
+  </div>
+
+  <ul>
+    <li><strong>Quorums also buy fault tolerance:</strong> with N=5, W=R=3, any two replicas can be down and both reads and writes proceed &mdash; the arithmetic behind "survives one zone loss" claims. Sloppy quorums and hinted handoff stretch availability further at consistency's expense.</li>
+    <li><strong>Overlap is necessary, not sufficient, for linearizability:</strong> concurrent writes, partial failures, and read-repair races leave edge cases; leaderless quorum stores are best treated as "strongly-leaning eventual" unless the vendor proves otherwise. When the flow truly needs linearizable, prefer consensus-backed (Section 04) or leader-based reads.</li>
+    <li><strong>Version resolution comes with the territory:</strong> replicas can hold divergent values; last-write-wins (clock-dependent, silently lossy) vs. vector-clock/sibling approaches (correct, pushes merging to the app) is a real product-selection question &mdash; ask it in vendor diligence.</li>
+  </ul>
+</section>
+
+<section id="s04">
+  <div class="sec-eyebrow">Section 04</div>
+  <h2>Consensus &mdash; Raft in Practice <span class="anim-badge">Animated</span></h2>
+  <p class="lead">Consensus protocols let a cluster agree on a sequence of decisions &mdash; a replicated log &mdash; despite crashes and partitions. Raft, the one you'll actually meet, does it with a strong leader, terms, and majority acknowledgement.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">Raft: Leader, Heartbeats, Majority Commit</div>
+    <div class="a-sub">The elected leader streams entries and heartbeats to followers; an entry is committed once a majority has it. If heartbeats stop, followers time out and elect a new leader in a higher term.</div>
+    <svg viewBox="0 0 860 210" xmlns="http://www.w3.org/2000/svg" aria-label="Animated Raft leader sending heartbeats to followers">
+      <g class="node-live"><rect x="120" y="70" width="130" height="70" fill="#007CC3"/><text x="185" y="98" font-family="Arial" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">LEADER</text><text x="185" y="116" font-family="Arial" font-size="9" fill="#E6F2FA" text-anchor="middle">term 7 &middot; appends entries</text></g>
+      <g><rect x="480" y="12" width="130" height="56" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/><text x="545" y="35" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">FOLLOWER</text><text x="545" y="52" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">acks &rarr; majority = commit</text></g>
+      <g><rect x="480" y="82" width="130" height="56" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/><text x="545" y="105" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">FOLLOWER</text><text x="545" y="122" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">resets election timer</text></g>
+      <g><rect x="480" y="152" width="130" height="56" fill="#F0F0F1" stroke="#A7A9AC" stroke-width="1.5" stroke-dasharray="5 3"/><text x="545" y="175" font-family="Arial" font-size="11" font-weight="bold" fill="#6D6E71" text-anchor="middle">FOLLOWER</text><text x="545" y="192" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">partitioned &mdash; cluster proceeds</text></g>
+      <g class="hb" style="--hy:-65px"><circle cx="260" cy="105" r="6" fill="#007CC3"/></g>
+      <g class="hb" style="--hy:5px;animation-delay:.35s"><circle cx="260" cy="105" r="6" fill="#007CC3"/></g>
+      <g class="hb" style="--hy:75px;animation-delay:.7s"><circle cx="260" cy="105" r="6" fill="#3699DA" opacity="0.5"/></g>
+      <text x="640" y="105" font-family="Arial" font-size="10" fill="#6D6E71">majority (2 of 3 here)</text>
+      <text x="640" y="119" font-family="Arial" font-size="10" fill="#6D6E71">is enough to commit</text>
+    </svg>
+    <div class="a-caption">Majorities are why consensus clusters have odd sizes (3, 5) and why a 2-node "HA pair" cannot self-decide who leads &mdash; split-brain is prevented by arithmetic, not hope.</div>
+  </div>
+
+  <ul>
+    <li><strong>Where you meet it without asking:</strong> etcd/ZooKeeper-class coordinators (and therefore Kubernetes control planes), distributed SQL commit paths, broker controller quorums (Vol 05), leader election for anything active-passive. Consensus is infrastructure's infrastructure.</li>
+    <li><strong>What it costs:</strong> every committed decision is a majority round trip &mdash; fine within a region (~ms), painful across continents (Vol 02's geography). This is why global consensus deployments place voters carefully and why "stretch clusters" across high-latency links disappoint.</li>
+    <li><strong>What to actually use it for:</strong> small, critical, low-volume agreements &mdash; locks, leadership, configuration, membership. Pushing high-volume business data through raw consensus is a category error; the pattern is consensus for coordination, replication for data.</li>
+  </ul>
+</section>
+
+<section id="s05">
+  <div class="sec-eyebrow">Section 05</div>
+  <h2>Living with Replication Lag</h2>
+  <p class="lead">Most estates run leader&ndash;follower replication with lag (Vol 03). The session guarantees are the practical toolkit that makes asynchronous replicas safe to read &mdash; surgical consistency, purchased by routing rather than coordination.</p>
+  <table class="neutral">
+    <tr><th>Guarantee</th><th>Promise</th><th>Implementation sketch</th></tr>
+    <tr><td><strong>Read-your-writes</strong></td><td>A client always sees its own updates</td><td>Route the writer's reads to the leader briefly; or track the write's log position and read only from replicas at/past it</td></tr>
+    <tr><td><strong>Monotonic reads</strong></td><td>A client never sees time go backwards across requests</td><td>Session affinity to one replica; or session tokens carrying last-seen position</td></tr>
+    <tr><td><strong>Consistent prefix</strong></td><td>Effects never visible before causes</td><td>Keep causally-related data in one partition (Vol 05's per-entity keying delivers this for events)</td></tr>
+    <tr><td><strong>Bounded staleness</strong></td><td>Reads are at most T behind</td><td>Replicas advertise applied position; router excludes those beyond the bound &mdash; the mechanism behind "&le;5 min" promises</td></tr>
+  </table>
+  <p>The pattern worth internalizing: <strong>consistency requirements attach to flows; session guarantees attach to clients; both are cheaper than global linearizability.</strong> Vol 01's KYC decision &mdash; strong on decisioning, bounded-stale on analytics &mdash; is implemented exactly here, and Worked Example A assembles it.</p>
+</section>
+
+<section id="s06">
+  <div class="sec-eyebrow">Section 06</div>
+  <h2>Two-Phase Commit</h2>
+  <p class="lead">2PC is the classical answer to "commit across two systems atomically": a coordinator asks all participants to prepare, then tells them to commit. It works &mdash; and its failure economics are why modern designs avoid it at service boundaries.</p>
+  <ul>
+    <li><strong>The blocking window:</strong> a participant that voted "prepared" must hold locks and wait &mdash; if the coordinator dies before delivering the verdict, participants are stuck in-doubt, locks held, until recovery. Availability now equals the <em>worst</em> of coordinator and every participant (Vol 01's multiplicative nines, inverted).</li>
+    <li><strong>Where it still belongs:</strong> inside single products and tightly-coupled infrastructures &mdash; distributed SQL engines run 2PC over consensus-replicated participants (fixing the coordinator single-point), XA within one vendor's stack under one operational authority. There it is an implementation detail, not an integration pattern.</li>
+    <li><strong>Where it doesn't:</strong> across independently-owned services, or anything involving an external party. A payment "transaction" spanning your ledger, the scheme, and a partner bank cannot 2PC &mdash; nobody holds locks across firms. Which is why Section 07 exists.</li>
+  </ul>
+</section>
+
+<section id="s07">
+  <div class="sec-eyebrow">Section 07</div>
+  <h2>Sagas</h2>
+  <p class="lead">A saga replaces the impossible distributed transaction with a sequence of local transactions, each with a defined <em>compensating action</em>. Atomicity is traded for guaranteed eventual completion: the saga either finishes, or compensates its way back.</p>
+  <table>
+    <tr><th></th><th>Choreography</th><th>Orchestration</th></tr>
+    <tr><td>Mechanism</td><td>Each service reacts to the previous step's event (Vol 05 backbone)</td><td>A coordinator service commands each step and tracks state</td></tr>
+    <tr><td>Strength</td><td>Loose coupling; no central component</td><td>Visible state machine; easier to reason about, monitor, audit</td></tr>
+    <tr><td>Weakness</td><td>The workflow exists only in aggregate &mdash; hard to see, harder to change</td><td>The orchestrator is a component to run (and its state to protect &mdash; Vol 03 durability)</td></tr>
+    <tr><td>FS default</td><td>Simple 2&ndash;3 step flows</td><td>Anything auditors will ask about &mdash; the state machine <em>is</em> the audit record</td></tr>
+  </table>
+  <ul>
+    <li><strong>Compensation is a business design task, not a rollback:</strong> money already moved is reversed by a new movement; a submitted SAR is not "undone" &mdash; some steps are <em>pivot points</em> after which the saga must run forward to completion. Mapping compensable vs. pivot steps is where consultants add the value.</li>
+    <li><strong>Isolation is gone &mdash; design for the in-between states:</strong> other transactions can observe a saga mid-flight (funds reserved, not settled). The states must be first-class and safe to see: <span style="font-family:var(--mono);">reserved</span>, <span style="font-family:var(--mono);">screening_hold</span> &mdash; Vol 02's API states were saga states all along.</li>
+    <li><strong>Idempotency everywhere, again:</strong> steps and compensations retry (Vol 05 at-least-once), so both must be idempotent. The series' most repeated requirement, because it is the price of every distributed guarantee.</li>
+  </ul>
+</section>
+
+<section id="s08">
+  <div class="sec-eyebrow">Section 08</div>
+  <h2>Time, Order &amp; Causality</h2>
+  <p class="lead">Distributed machines do not share a clock. Wall-clock timestamps disagree by milliseconds (or worse), which is enough to misorder events, break last-write-wins, and corrupt timelines. The fixes are logical, not horological.</p>
+  <ul>
+    <li><strong>Never order business events by wall-clock across machines.</strong> Clock skew makes "which write was last?" unanswerable at millisecond scales. Order within a partition (Vol 05's per-entity streams &mdash; position <em>is</em> order), or attach logical versions.</li>
+    <li><strong>Logical clocks in one line each:</strong> Lamport clocks give a consistent ordering that respects causality (but can't detect concurrency); vector clocks additionally reveal which events were concurrent &mdash; the machinery under sibling detection in quorum stores.</li>
+    <li><strong>TrueTime-class bounded clocks</strong> (atomic-clock-disciplined, with explicit uncertainty intervals) let some distributed SQL systems offer external consistency globally &mdash; impressive, expensive, and the exception that proves the rule: everyone else designs around clock distrust.</li>
+    <li><strong>For investigations, capture both:</strong> event time (what the business fact claims) and processing position (what the system can prove ordered). Vol 03's case store did this instinctively; here is the theory it was obeying.</li>
+  </ul>
+</section>
+
+<section id="s09">
+  <div class="sec-eyebrow">Section 09</div>
+  <h2>Worked Example A &middot; The KYC Read Paths, Assembled</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Implementation</span>
+    <h3>The brief</h3>
+    <p>Vol 01 decided it, Vol 04 cached it &mdash; now build it: the KYC platform's dual read paths (strong for decisioning, &le;5-minute bounded staleness for analytics) on a leader&ndash;follower relational base with the risk-rating cache in front. Specify the mechanisms.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Decision path = leader reads + versioned cache.</strong> Decision reads route to the leader (or a synchronously-replicated standby). The Vol 04 cache sits in front with version checks: a cached rating carries its commit position; the decision service accepts it only if the position &ge; the customer's last-known write (session token). Effective read-your-writes, with the cache's speed.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Analytics path = bounded-staleness routing (Section 05).</strong> Replicas report applied log position; the read router computes lag and excludes any replica &gt;5 min behind. The "&le;5 min" promise is now enforced by mechanism, not by average-case luck &mdash; and breaches alert before consumers notice <span class="xref">Vol 09</span>.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>The rescreening reads (Vol 05, Worked C) get their own answer.</strong> Batch rescreening reads profiles from a dedicated replica pinned out of the analytics pool &mdash; consistency need: consistent prefix per customer (profile fields move together because they're one row), staleness tolerance: minutes. Cheap reads, zero decision-path impact: the bulkhead again.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Failover semantics stated in advance.</strong> Leader loss &rarr; standby promotion (consensus-based election in the coordinator, Section 04). During the ~seconds of election: decision path <em>fails closed</em> (refuse rather than read stale) &mdash; PACELC's partition clause answered per Vol 01's original signature: compliance chose C over A for this flow, in writing.</div></div>
+  </div>
+</section>
+
+<section id="s10">
+  <div class="sec-eyebrow">Section 10</div>
+  <h2>Worked Example B &middot; The Payment Saga</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Cross-Service Flow</span>
+    <h3>The brief</h3>
+    <p>The Vol 02 payment instruction's full lifecycle spans four services &mdash; instruction store, funds reservation (ledger), screening, scheme submission &mdash; each with its own database. Design the flow as a saga, including its failure paths.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Orchestration, for audit's sake (Section 07).</strong> A payment orchestrator owns the state machine: <span style="font-family:var(--mono);">accepted &rarr; funds_reserved &rarr; screened &rarr; submitted &rarr; settled</span>. Its state table is the auditable answer to "where is payment X and why"; commands and step results travel the Vol 05 backbone via outbox &mdash; every seam atomic, every message idempotent.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Map compensations honestly.</strong> <span style="font-family:var(--mono);">funds_reserved</span> compensates by releasing the reservation (a new ledger entry, never an erasure &mdash; Vol 03's append discipline). Screening rejection &rarr; release funds, terminal state <span style="font-family:var(--mono);">rejected_screening</span>, case event emitted. <strong>Scheme submission is the pivot:</strong> once submitted, no compensation exists &mdash; the saga runs forward (await settlement or scheme-level return, itself a new inbound flow).</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Design the visible in-between.</strong> Reserved-but-unsettled funds are a customer-visible state (available balance reflects the hold) and a Vol 02 API state. Timeout policy per step from the end-to-end promise: screening &gt;N seconds &rarr; the accept-then-screen hold path; reservation &gt;M &rarr; retry then compensate. Ambiguous timeouts (Vol 02, Section 11) resolve by status query before any retry that could double-move money.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Protect the orchestrator like the ledger it choreographs.</strong> Its state store: synchronous replication, RPO=0 (Vol 03's case-store posture) &mdash; a lost saga state is an orphaned reservation. Recovery = reload state machine, re-issue idempotent commands; a weekly reconciliation (instructions vs. ledger vs. scheme) is the control that proves the saga leaves no orphans.</div></div>
+  </div>
+</section>
+
+<section id="s11">
+  <div class="sec-eyebrow">Section 11</div>
+  <h2>Worked Example C &middot; The Multi-Region Call</h2>
+  <div class="scenario adv">
+    <span class="sc-tag">Scenario &middot; Strategic Decision</span>
+    <h3>The brief</h3>
+    <p>Vol 02's Singapore latency work hit its floor: one London round trip (~170ms) per data access. The business now wants sub-100ms decisioning for APAC corporate clients <em>and</em> a resilience story beyond one region. Three options are on the table: read replicas in Singapore, active-active writes, or regional partitioning. Advise.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Option 1 &mdash; regional read replicas.</strong> Async replicas in Singapore serve reads locally (~5ms); writes still travel to London. Consistency: session guarantees over lagging replicas (Section 05). Wins every read-heavy flow; does nothing for write latency; DR value is partial (data present, write capability absent). Cost and complexity: low. </div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Option 2 &mdash; active-active.</strong> Both regions accept writes; conflicts become yours (Section 03's version resolution, at estate scale). For payment instructions &mdash; where two regions concurrently mutating one account's state is exactly the write-skew shape money hates &mdash; conflict resolution is not a merge function, it's a business policy nobody wants to write. Verdict: reject for this domain unless a TrueTime-class distributed SQL platform is on the table, and even then the majority-commit latency spans the ocean (Section 04's cost).</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Option 3 &mdash; regional partitioning (home-region pattern).</strong> Each corporate client is <em>homed</em> to one region; their writes are single-region (fast, linearizable locally), with async cross-region replication for DR and a directory routing clients home (Vol 03's directory strategy at geography scale). Cross-region flows (a SG client paying a UK beneficiary) become explicit inter-region messages &mdash; a saga hop, not a shared database.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>The recommendation and its stated trades.</strong> Option 3 for decisioning (sub-100ms achieved: all hot data home-region), Option 1 layered for reference/read data. Trades documented: client re-homing is a migration procedure; regional failure of a home region means those clients fail over to a promoted replica with RPO = replication lag (measured, alerted, and disclosed in the resilience statement) <span class="xref">Vol 08</span>. The board slide says what was <em>not</em> chosen and why &mdash; that is the artefact that survives the next architect.</div></div>
+  </div>
+</section>
+
+<section id="s12">
+  <div class="sec-eyebrow">Section 12</div>
+  <h2>The Consultant's Lens</h2>
+  <p class="lead">Five questions that locate an estate on this volume's map.</p>
+  <table>
+    <tr><th>#</th><th>The question</th><th>What it exposes</th></tr>
+    <tr><td>1</td><td>"For your top three flows: who is harmed by a stale read, and who by a refused one?"</td><td>The per-flow consistency requirement, extracted without jargon</td></tr>
+    <tr><td>2</td><td>"Where do you read from replicas, and which session guarantee protects those reads?"</td><td>Silent staleness vs. engineered lag-tolerance</td></tr>
+    <tr><td>3</td><td>"Any transactions spanning services? Show me the compensation for each step &mdash; and the pivot."</td><td>Sagas by design vs. dual-writes wearing a workflow costume</td></tr>
+    <tr><td>4</td><td>"What elects your leaders, and what happens during the election?"</td><td>The consensus dependency nobody owns; fail-open vs. fail-closed unstated</td></tr>
+    <tr><td>5</td><td>"Anything ordered by timestamp across machines?"</td><td>Clock-skew corruption waiting in timelines, LWW stores, and reconciliations</td></tr>
+  </table>
+</section>
+
+<section id="s13">
+  <div class="sec-eyebrow">Section 13</div>
+  <h2>Glossary</h2>
+  <dl class="glossary">
+    <dt>2PC (two-phase commit)</dt><dd>Prepare/commit protocol for cross-resource atomicity; blocks in-doubt participants when the coordinator fails.</dd>
+    <dt>Bounded staleness</dt><dd>Guarantee that reads lag truth by at most T; enforced by lag-aware routing.</dd>
+    <dt>Causal consistency</dt><dd>Order guarantee that effects are never visible before their causes.</dd>
+    <dt>Compensating action</dt><dd>The business-level reversal of a saga step &mdash; a new action, not an undo.</dd>
+    <dt>Consensus</dt><dd>Protocol family (Raft, Paxos) by which a majority agrees on a replicated log despite failures.</dd>
+    <dt>Lamport / vector clocks</dt><dd>Logical clocks providing causality-respecting order; vector clocks additionally detect concurrency.</dd>
+    <dt>Last-write-wins (LWW)</dt><dd>Conflict resolution by timestamp; simple, clock-dependent, silently discards concurrent writes.</dd>
+    <dt>Linearizability</dt><dd>Strongest single-object guarantee: operations appear instantaneous; reads see the latest write.</dd>
+    <dt>Pivot step</dt><dd>The saga step after which compensation is impossible; the saga must run forward.</dd>
+    <dt>Quorum (W+R&gt;N)</dt><dd>Overlapping write/read sets guaranteeing the read set contains a latest-write replica.</dd>
+    <dt>Raft term / heartbeat</dt><dd>Raft's leadership epoch and the periodic message that suppresses new elections.</dd>
+    <dt>Read-your-writes / monotonic reads</dt><dd>Session guarantees: see your own updates; never observe time moving backwards.</dd>
+    <dt>Saga</dt><dd>Sequence of local transactions with compensations, replacing distributed transactions across services.</dd>
+    <dt>Split-brain</dt><dd>Two nodes simultaneously believing they lead; prevented by majority quorums and fencing.</dd>
+  </dl>
+</section>
+
+<section id="s14">
+  <div class="sec-eyebrow">Section 14</div>
+  <h2>References &amp; Reading Order</h2>
+  <p class="lead">Order: 1 for the spine, 2&ndash;3 for consensus, 4&ndash;6 for transactions and sagas, 7 for time.</p>
+  <div class="ref-block"><span class="r-num">01</span><span class="r-src">Kleppmann &middot; O'Reilly</span><div class="r-title">Designing Data-Intensive Applications &mdash; Ch. 8&ndash;9 (faults, consistency, consensus): the best single treatment in print</div><div class="r-url">dataintensive.net</div></div>
+  <div class="ref-block"><span class="r-num">02</span><span class="r-src">Ongaro &amp; Ousterhout</span><div class="r-title">In Search of an Understandable Consensus Algorithm (the Raft paper)</div><div class="r-url">raft.github.io/raft.pdf</div></div>
+  <div class="ref-block"><span class="r-num">03</span><span class="r-src">Howard &amp; Mortier</span><div class="r-title">Paxos vs Raft: Have We Reached Consensus on Distributed Consensus?</div><div class="r-url">arxiv.org/abs/2004.05074</div></div>
+  <div class="ref-block"><span class="r-num">04</span><span class="r-src">Garcia-Molina &amp; Salem</span><div class="r-title">Sagas (the original 1987 paper &mdash; short and still the clearest statement)</div><div class="r-url">cs.cornell.edu/andru/cs711/2002fa/reading/sagas.pdf</div></div>
+  <div class="ref-block"><span class="r-num">05</span><span class="r-src">Richardson</span><div class="r-title">Saga Pattern &mdash; choreography vs orchestration, with implementation counsel</div><div class="r-url">microservices.io/patterns/data/saga.html</div></div>
+  <div class="ref-block"><span class="r-num">06</span><span class="r-src">Bailis et al.</span><div class="r-title">Highly Available Transactions: Virtues and Limitations (what's achievable without coordination)</div><div class="r-url">vldb.org/pvldb/vol7/p181-bailis.pdf</div></div>
+  <div class="ref-block"><span class="r-num">07</span><span class="r-src">Corbett et al. &middot; Google</span><div class="r-title">Spanner &amp; TrueTime &mdash; bounded-uncertainty clocks and external consistency</div><div class="r-url">research.google/pubs/spanner-googles-globally-distributed-database</div></div>
+  <div class="callout" style="margin-top:20px;">
+    <div class="c-label">Next in the series</div>
+    <strong>Volume 07 &middot; Scalability Patterns</strong> &mdash; how systems grow without redesign: statelessness as strategy, the monolith-vs-microservices decision made honestly, service boundaries, discovery and mesh, autoscaling, and cell-based architecture.
+  </div>
+</section>
+
+<div style="border-top:1px solid var(--rule);padding-top:18px;margin-top:40px;font-size:11px;color:var(--slate);letter-spacing:2px;text-transform:uppercase;">
+  System Design Series &middot; Vol 06 of 14 &middot; Consistency &amp; Consensus
+</div>
+
+</main>
+</div>
+<footer style="background:#182534;color:#A7A9AC;padding:26px 40px;font-size:12px;letter-spacing:1px;text-align:center;font-family:var(--mono,'JetBrains Mono',monospace);">Infosys Consulting&nbsp;·&nbsp;System Design Series&nbsp;·&nbsp;Vol. 06 of 14 — Consistency &amp; Consensus&nbsp;·&nbsp;<a href="index.html" style="color:#3699DA;text-decoration:none;">Series index →</a></footer>
+</body>
+</html>

@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>The System Design Series · 14 volumes · Infosys Consulting</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&family=IBM+Plex+Sans:ital,wght@0,300..700;1,300..700&family=JetBrains+Mono:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet" />
+<style>
+:root {
+  --white:      #FFFFFF;
+  --deep:       #182534;
+  --pavement:   #404040;
+  --blue:       #007CC3;
+  --lt-blue:    #3699DA;
+  --slate:      #6D6E71;
+  --stone:      #A7A9AC;
+  --tint-blue:  #E6F2FA;
+  --tint-stone: #F2F2F3;
+  --rule:       #E2E4E7;
+
+  --display: 'Fraunces', 'Times New Roman', serif;
+  --body:    'IBM Plex Sans', 'Helvetica Neue', Arial, sans-serif;
+  --mono:    'JetBrains Mono', 'SF Mono', Consolas, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; font-family: var(--body); font-size: 17px; line-height: 1.65; color: var(--pavement); background: var(--white); -webkit-font-smoothing: antialiased; }
+::selection { background: var(--deep); color: var(--white); }
+a { color: var(--blue); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+p { margin: 0 0 18px; }
+
+/* --- Cover ----------------------------------------------------- */
+.cover { background: var(--deep); color: var(--white); padding: 48px 48px 40px; }
+.cover-masthead { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--stone); margin-bottom: 36px; }
+.cover-title { font-family: var(--display); font-weight: 400; font-size: 60px; line-height: 1.02; margin: 0 0 12px; max-width: 900px; letter-spacing: -0.005em; }
+.cover-title em { color: var(--lt-blue); font-style: italic; }
+.cover-subtitle { font-family: var(--display); font-style: italic; font-size: 22px; color: var(--lt-blue); margin: 0 0 32px; max-width: 720px; }
+.cover-byline { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; margin-top: 28px; max-width: 1000px; padding-top: 24px; border-top: 1px solid rgba(255,255,255,0.12); }
+.byline-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; color: var(--stone); text-transform: uppercase; margin-bottom: 4px; }
+.byline-value { font-family: var(--display); font-style: italic; font-size: 15px; color: var(--white); }
+
+/* --- Thesis ---------------------------------------------------- */
+.thesis { max-width: 800px; margin: 44px auto 36px; padding: 0 32px; }
+.thesis-pull { font-family: var(--display); font-style: italic; font-size: 24px; line-height: 1.3; color: var(--pavement); border-left: 2px solid var(--blue); padding-left: 24px; margin: 0 0 16px; }
+.thesis p { font-size: 16px; line-height: 1.55; margin: 0; color: var(--slate); }
+
+/* --- How to read ---------------------------------------------- */
+.how-to-read { max-width: 800px; margin: 0 auto 40px; padding: 0 32px; }
+.how-to-read p { font-size: 14px; line-height: 1.55; margin: 0; color: var(--slate); }
+.eyebrow { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.1em; color: var(--blue); text-transform: uppercase; margin-bottom: 10px; }
+.eyebrow .bar { display: inline-block; width: 28px; height: 3px; background: var(--blue); }
+
+/* --- Chapter slabs (compact section dividers) ------------------ */
+.chapter-slab { background: var(--deep); color: var(--white); padding: 18px 32px; margin: 24px 0 0; display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
+.chapter-num { font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; color: var(--lt-blue); text-transform: uppercase; flex: 0 0 auto; }
+.chapter-title { font-family: var(--display); font-weight: 400; font-size: 24px; line-height: 1.15; margin: 0; flex: 0 0 auto; }
+.chapter-title em { color: var(--lt-blue); font-style: italic; }
+.chapter-deck { font-family: var(--display); font-style: italic; font-size: 14px; color: var(--stone); margin: 0; flex: 1 1 auto; }
+
+/* --- Vol list (tight TOC rows) ----------------------------- */
+.vol-list { max-width: 1000px; margin: 0 auto; padding: 0 32px; list-style: none; }
+.vol-card { position: relative; display: grid; grid-template-columns: 56px 1fr 120px; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--rule); align-items: baseline; transition: background 120ms ease; }
+.vol-card:hover { background: var(--tint-stone); }
+.vol-num { font-family: var(--mono); font-size: 12px; color: var(--blue); font-weight: 500; }
+.vol-body { display: flex; flex-direction: column; gap: 3px; }
+.vol-title { font-family: var(--display); font-size: 18px; line-height: 1.25; color: var(--pavement); margin: 0; }
+.vol-title a { color: inherit; text-decoration: none; }
+.vol-title a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.vol-title a::after { content: ''; position: absolute; inset: 0; }
+.vol-title a:focus-visible { outline: none; }
+.vol-card:has(a:focus-visible) { outline: 2px solid var(--blue); outline-offset: 4px; }
+.vol-arg { font-size: 13px; line-height: 1.45; color: var(--slate); margin: 0; }
+.vol-meta { font-family: var(--mono); font-size: 10px; letter-spacing: 0.05em; color: var(--slate); text-align: right; }
+
+/* Narrow widths */
+@media (max-width: 720px) {
+  .cover { padding: 36px 24px 28px; }
+  .cover-title { font-size: 38px; }
+  .cover-subtitle { font-size: 18px; }
+  .cover-byline { grid-template-columns: repeat(2, 1fr); gap: 16px; margin-top: 20px; padding-top: 18px; }
+  .chapter-slab { padding: 14px 20px; gap: 10px; }
+  .chapter-title { font-size: 20px; }
+  .chapter-deck { font-size: 13px; }
+  .vol-list { padding: 0 20px; }
+  .vol-card { grid-template-columns: 40px 1fr; gap: 8px 12px; padding: 12px 0; }
+  .vol-meta { grid-column: 2; text-align: left; }
+}
+
+/* --- Colophon ------------------------------------------------- */
+.colophon { background: var(--deep); color: var(--stone); padding: 18px 48px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; display: flex; justify-content: space-between; margin-top: 48px; flex-wrap: wrap; gap: 8px; }
+.colophon a { color: var(--lt-blue); }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ -->
+<!-- COVER                                                        -->
+<!-- ============================================================ -->
+<header class="cover">
+  <div class="cover-masthead">
+    <span>INFOSYS CONSULTING · SELF-LEARNING PRIMER SERIES</span>
+    <span>EDITION 2026.07 · 14 VOLUMES</span>
+  </div>
+  <h1 class="cover-title">The <em>System Design</em> Series</h1>
+  <p class="cover-subtitle">Fourteen volumes from requirements thinking to end-to-end designs under the clock.</p>
+  <div class="cover-byline">
+    <div>
+      <div class="byline-label">Audience</div>
+      <div class="byline-value">Engineers &amp; architects</div>
+    </div>
+    <div>
+      <div class="byline-label">Format</div>
+      <div class="byline-value">Self-learning HTML primers</div>
+    </div>
+    <div>
+      <div class="byline-label">Volumes</div>
+      <div class="byline-value">14 vols across 5 tracks</div>
+    </div>
+    <div>
+      <div class="byline-label">Distribution</div>
+      <div class="byline-value">Public</div>
+    </div>
+  </div>
+</header>
+
+<!-- ============================================================ -->
+<!-- THESIS                                                       -->
+<!-- ============================================================ -->
+<section class="thesis">
+  <div class="eyebrow"><span class="bar"></span><span>The series</span></div>
+  <blockquote class="thesis-pull">Every property worth demanding — latency, availability, consistency, cost — is won or lost in a specific design decision. This series is the catalogue of those decisions.</blockquote>
+  <p>Each volume is a self-contained primer — a one-sitting read on a single dimension of system design, built around animated diagrams, worked estimations, and financial-services scenarios that recur across the series. Foundations first (how to turn ambition into measurable requirements); then the building blocks (networking, storage, caching, messaging); then the hard distributed-systems properties (consistency, scalability, reliability, observability, security); then the AI and agentic infrastructure arc; and finally a synthesis volume that designs six systems end to end, under the clock.</p>
+</section>
+
+<!-- ============================================================ -->
+<!-- HOW TO READ                                                  -->
+<!-- ============================================================ -->
+<section class="how-to-read">
+  <div class="eyebrow"><span class="bar"></span><span>How to read this series</span></div>
+  <p>Volumes are independent. Each opens in its own page, designed for a single-sitting read (~25–40 min). Read in order for the full arc — later volumes pay off IOUs written by earlier ones — or jump straight to the volume that matches the question on your desk. Volumes 11–13 extend the same discipline to AI and agentic infrastructure; Volume 14 exercises the whole series against six canonical designs.</p>
+</section>
+
+<!-- ============================================================ -->
+<!-- TRACK I — FOUNDATIONS                                        -->
+<!-- ============================================================ -->
+<section class="chapter-slab">
+  <div class="chapter-num">Track I</div>
+  <h2 class="chapter-title"><em>Foundations</em></h2>
+  <p class="chapter-deck">The way of thinking that comes before any component.</p>
+</section>
+<ol class="vol-list">
+  <li class="vol-card">
+    <span class="vol-num">VOL 01</span>
+    <div class="vol-body">
+      <h3 class="vol-title"><a href="vol-01-thinking-in-systems.html">Thinking in Systems</a></h3>
+      <p class="vol-arg">Requirements, estimation, and the discipline of explicit trade-offs. Turning vague ambitions into measurable requirements and sizing systems with defensible numbers.</p>
+    </div>
+    <div class="vol-meta">~35 MIN · TRACK I</div>
+  </li>
+</ol>
+
+<!-- ============================================================ -->
+<!-- TRACK II — THE BUILDING BLOCKS                               -->
+<!-- ============================================================ -->
+<section class="chapter-slab">
+  <div class="chapter-num">Track II</div>
+  <h2 class="chapter-title">The building <em>blocks</em></h2>
+  <p class="chapter-deck">How components talk, where truth lives, and how reads and work move.</p>
+</section>
+<ol class="vol-list">
+  <li class="vol-card">
+    <span class="vol-num">VOL 02</span>
+    <div class="vol-body">
+      <h3 class="vol-title"><a href="vol-02-networking-communication.html">Networking &amp; Communication</a></h3>
+      <p class="vol-arg">How components talk — protocols, APIs, load balancing, and the edge. Following a request from a URL to a running service.</p>
+    </div>
+    <div class="vol-meta">~30 MIN · TRACK II</div>
+  </li>
+  <li class="vol-card">
+    <span class="vol-num">VOL 03</span>
+    <div class="vol-body">
+      <h3 class="vol-title"><a href="vol-03-storage-databases.html">Storage &amp; Databases</a></h3>
+      <p class="vol-arg">Where truth lives — data models, indexing, sharding, and replication. Databases chosen for their guarantees, not their marketing.</p>
+    </div>
+    <div class="vol-meta">~35 MIN · TRACK II</div>
+  </li>
+  <li class="vol-card">
+    <span class="vol-num">VOL 04</span>
+    <div class="vol-body">
+      <h3 class="vol-title"><a href="vol-04-caching-content-delivery.html">Caching &amp; Content Delivery</a></h3>
+      <p class="vol-arg">Making reads cheap — patterns, invalidation, and the failure modes of speed. Cache-aside to write-behind, and the two hard problems.</p>
+    </div>
+    <div class="vol-meta">~25 MIN · TRACK II</div>
+  </li>
+  <li class="vol-card">
+    <span class="vol-num">VOL 05</span>
+    <div class="vol-body">
+      <h3 class="vol-title"><a href="vol-05-messaging-streaming.html">Messaging &amp; Streaming</a></h3>
+      <p class="vol-arg">How work moves without waiting — queues, logs, delivery guarantees, and event-driven design. Where decoupling and replayable history come from.</p>
+    </div>
+    <div class="vol-meta">~30 MIN · TRACK II</div>
+  </li>
+</ol>
+
+<!-- ============================================================ -->
+<!-- TRACK III — DISTRIBUTED-SYSTEMS PROPERTIES                   -->
+<!-- ============================================================ -->
+<section class="chapter-slab">
+  <div class="chapter-num">Track III</div>
+  <h2 class="chapter-title">Distributed-systems <em>properties</em></h2>
+  <p class="chapter-deck">Consistency, scale, resilience, observability, security — the hard guarantees.</p>
+</section>
+<ol class="vol-list">
+  <li class="vol-card">
+    <span class="vol-num">VOL 06</span>
+    <div class="vol-body">
+      <h3 class="vol-title"><a href="vol-06-consistency-consensus.html">Consistency &amp; Consensus</a></h3>
+      <p class="vol-arg">How machines agree — quorums, consensus, and transactions that span machines. The consistency spectrum from linearizable to eventual, paid in full.</p>
+    </div>
+    <div class="vol-meta">~35 MIN · TRACK III</div>
+  </li>
+  <li class="vol-card">
+    <span class="vol-num">VOL 07</span>
+    <div class="vol-body">
+      <h3 class="vol-title"><a href="vol-07-scalability-patterns.html">Scalability Patterns</a></h3>
+      <p class="vol-arg">Growing without redesign — statelessness, boundaries, autoscaling, and cells. The pattern catalogue that gets an estate through its scaling stages deliberately.</p>
+    </div>
+    <div class="vol-meta">~30 MIN · TRACK III</div>
+  </li>
+  <li class="vol-card">
+    <span class="vol-num">VOL 08</span>
+    <div class="vol-body">
+      <h3 class="vol-title"><a href="vol-08-reliability-resilience.html">Reliability &amp; Resilience</a></h3>
+      <p class="vol-arg">How systems fail well — containment, degradation, recovery, and proof. Designing failures that are small, contained, survivable, and instructive.</p>
+    </div>
+    <div class="vol-meta">~30 MIN · TRACK III</div>
+  </li>
+  <li class="vol-card">
+    <span class="vol-num">VOL 09</span>
+    <div class="vol-body">
+      <h3 class="vol-title"><a href="vol-09-observability-performance.html">Observability &amp; Performance</a></h3>
+      <p class="vol-arg">Seeing what's happening — signals, SLOs, capacity, and evidence-first performance. Metrics, logs, and traces as one correlated discipline.</p>
+    </div>
+    <div class="vol-meta">~30 MIN · TRACK III</div>
+  </li>
+  <li class="vol-card">
+    <span class="vol-num">VOL 10</span>
+    <div class="vol-body">
+      <h3 class="vol-title"><a href="vol-10-security-multitenancy.html">Security &amp; Multi-tenancy</a></h3>
+      <p class="vol-arg">Keeping tenants and secrets apart — identity, zero trust, data protection, and isolation. Security as a set of architectural properties, not a bolted-on layer.</p>
+    </div>
+    <div class="vol-meta">~30 MIN · TRACK III</div>
+  </li>
+</ol>
+
+<!-- ============================================================ -->
+<!-- TRACK IV — AI & AGENTIC INFRASTRUCTURE                       -->
+<!-- ============================================================ -->
+<section class="chapter-slab">
+  <div class="chapter-num">Track IV</div>
+  <h2 class="chapter-title">AI &amp; agentic <em>infrastructure</em></h2>
+  <p class="chapter-deck">The same discipline, applied to serving models and running agents.</p>
+</section>
+<ol class="vol-list">
+  <li class="vol-card">
+    <span class="vol-num">VOL 11</span>
+    <div class="vol-body">
+      <h3 class="vol-title"><a href="vol-11-ai-infrastructure-model-serving.html">AI Infrastructure &amp; Model Serving</a></h3>
+      <p class="vol-arg">What it takes to serve models in production — inference, GPUs, and the cost triangle. A workload unlike anything in the earlier volumes.</p>
+    </div>
+    <div class="vol-meta">~30 MIN · TRACK IV</div>
+  </li>
+  <li class="vol-card">
+    <span class="vol-num">VOL 12</span>
+    <div class="vol-body">
+      <h3 class="vol-title"><a href="vol-12-retrieval-data-architecture-ai.html">Retrieval &amp; Data Architecture for AI</a></h3>
+      <p class="vol-arg">How knowledge reaches the model — vectors, RAG, features, and evaluation. Retrieval as data architecture, not magic.</p>
+    </div>
+    <div class="vol-meta">~30 MIN · TRACK IV</div>
+  </li>
+  <li class="vol-card">
+    <span class="vol-num">VOL 13</span>
+    <div class="vol-body">
+      <h3 class="vol-title"><a href="vol-13-agentic-system-infrastructure.html">Agentic System Infrastructure</a></h3>
+      <p class="vol-arg">What autonomous systems run on — orchestration, sandboxes, guardrails, and the accountable human. The infrastructure counterpart to the agentic-AI series.</p>
+    </div>
+    <div class="vol-meta">~30 MIN · TRACK IV</div>
+  </li>
+</ol>
+
+<!-- ============================================================ -->
+<!-- TRACK V — SYNTHESIS                                          -->
+<!-- ============================================================ -->
+<section class="chapter-slab">
+  <div class="chapter-num">Track V</div>
+  <h2 class="chapter-title"><em>Synthesis</em></h2>
+  <p class="chapter-deck">The whole series, exercised against real designs.</p>
+</section>
+<ol class="vol-list">
+  <li class="vol-card">
+    <span class="vol-num">VOL 14</span>
+    <div class="vol-body">
+      <h3 class="vol-title"><a href="vol-14-canonical-designs-walkthrough.html">Canonical Designs Walkthrough</a></h3>
+      <p class="vol-arg">The synthesis — six end-to-end designs under the clock. Two classics every designer should sketch cold, and four from the financial-services storyline the series has been building.</p>
+    </div>
+    <div class="vol-meta">~40 MIN · TRACK V</div>
+  </li>
+</ol>
+
+<!-- ============================================================ -->
+<!-- COLOPHON                                                     -->
+<!-- ============================================================ -->
+<footer class="colophon">
+  <span>INFOSYS CONSULTING · THE SYSTEM DESIGN SERIES · EDITION 2026.07</span>
+  <a href="../../index.html">← Back to collection</a>
+</footer>
+
+</body>
+</html>

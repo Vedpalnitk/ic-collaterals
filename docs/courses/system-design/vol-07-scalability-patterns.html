@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>System Design Series · Vol 07 · Scalability Patterns</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&family=IBM+Plex+Sans:ital,wght@0,300..700;1,300..700&family=JetBrains+Mono:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --deep-blue:#182534; --blue:#007CC3; --lt-blue:#3699DA; --pavement:#404040;
+  --stone:#A7A9AC; --slate:#6D6E71; --tint-blue:#E6F2FA; --tint-stone:#F0F0F1;
+  --rule:#D6DCEA; --white:#FFFFFF;
+  --sev-high:#C0392B; --sev-med:#E67E22; --sev-low:#27AE60;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:Arial,Helvetica,sans-serif;color:var(--pavement);background:var(--white);font-size:15px;line-height:1.65;}
+
+/* ============ COVER PAGE ============ */
+.cover{min-height:100vh;background:var(--deep-blue);color:var(--white);display:flex;flex-direction:column;justify-content:space-between;padding:56px 72px;page-break-after:always;}
+.cover-top{display:flex;justify-content:space-between;align-items:flex-start;}
+.cover-series{font-size:12px;letter-spacing:4px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;}
+.cover-vol-badge{font-size:12px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;}
+.cover-mid{margin:40px 0;}
+.cover-volnum{font-size:110px;font-weight:bold;color:var(--lt-blue);line-height:1;opacity:.9;}
+.cover-title{font-size:64px;font-weight:bold;line-height:1.08;margin:18px 0 14px;max-width:900px;}
+.cover-subtitle{font-size:22px;color:var(--lt-blue);font-weight:bold;margin-bottom:22px;}
+.cover-lead{font-size:16px;color:#c9d3dc;max-width:760px;line-height:1.7;}
+.cover-throughline{margin-top:26px;padding:16px 22px;border-left:4px solid var(--lt-blue);background:rgba(54,153,218,.08);max-width:760px;font-size:15px;font-style:italic;color:#dbe6ef;}
+.cover-meta{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);margin-top:44px;}
+.cover-meta div{background:var(--deep-blue);padding:16px 18px;}
+.cover-meta .k{font-size:10px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;margin-bottom:6px;}
+.cover-meta .v{font-size:14px;font-weight:bold;color:var(--white);}
+.cover-foot{display:flex;justify-content:space-between;align-items:center;margin-top:40px;font-size:12px;color:var(--stone);letter-spacing:2px;text-transform:uppercase;}
+
+/* ============ LAYOUT GRID ============ */
+.grid{display:grid;grid-template-columns:280px 1fr;min-height:100vh;}
+nav.toc{background:var(--deep-blue);color:var(--white);padding:36px 0;position:sticky;top:0;height:100vh;overflow-y:auto;}
+nav.toc .toc-title{padding:0 26px 14px;font-size:11px;letter-spacing:3px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:12px;}
+nav.toc a{display:block;padding:7px 26px;color:#c9d3dc;text-decoration:none;font-size:12.5px;line-height:1.4;border-left:3px solid transparent;}
+nav.toc a:hover{background:rgba(54,153,218,.14);color:var(--white);border-left-color:var(--lt-blue);}
+nav.toc a .n{color:var(--lt-blue);font-weight:bold;margin-right:8px;}
+main{padding:56px 64px 80px;max-width:1060px;}
+
+/* ============ SECTION STRUCTURE ============ */
+section{margin-bottom:64px;}
+.sec-eyebrow{font-size:11px;letter-spacing:4px;color:var(--blue);text-transform:uppercase;font-weight:bold;margin-bottom:8px;}
+h2{font-size:30px;color:var(--pavement);margin-bottom:14px;line-height:1.2;}
+h3{font-size:19px;color:var(--pavement);margin:26px 0 10px;}
+h4{font-size:15px;color:var(--blue);margin:20px 0 8px;text-transform:uppercase;letter-spacing:1px;}
+p{margin-bottom:13px;max-width:860px;}
+strong{color:var(--pavement);}
+em{color:var(--slate);}
+ul,ol{margin:0 0 14px 24px;max-width:840px;}
+li{margin-bottom:7px;}
+.lead{font-size:17px;color:var(--slate);line-height:1.7;max-width:860px;margin-bottom:20px;}
+
+/* ============ COMPONENTS ============ */
+.callout{border-left:4px solid var(--blue);background:var(--tint-blue);padding:16px 20px;margin:18px 0;max-width:860px;}
+.callout .c-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:6px;}
+.callout.warn{border-left-color:var(--sev-med);background:#FDF3E7;}
+.callout.warn .c-label{color:var(--sev-med);}
+.callout.key{border-left-color:var(--deep-blue);background:var(--tint-stone);}
+.callout.key .c-label{color:var(--deep-blue);}
+
+.xref{display:inline-block;background:var(--tint-blue);color:var(--blue);font-size:11px;font-weight:bold;letter-spacing:1px;padding:2px 10px;border:1px solid var(--lt-blue);border-radius:10px;white-space:nowrap;}
+
+table{border-collapse:collapse;width:100%;max-width:900px;margin:16px 0 22px;font-size:13.5px;}
+th{background:var(--pavement);color:var(--white);text-align:left;padding:10px 14px;font-size:11px;letter-spacing:2px;text-transform:uppercase;}
+td{padding:10px 14px;border:1px solid var(--rule);vertical-align:top;}
+tr:nth-child(even) td{background:var(--tint-blue);}
+table.neutral tr:nth-child(even) td{background:var(--tint-stone);}
+td .mono{font-family:var(--mono);font-size:12.5px;color:var(--deep-blue);font-weight:bold;}
+
+.stage-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0;}
+.stage{background:var(--tint-stone);border-top:4px solid var(--lt-blue);padding:14px;font-size:12.5px;}
+.stage .s-num{font-size:22px;font-weight:bold;color:var(--lt-blue);font-style:italic;}
+.stage .s-title{font-weight:bold;margin:6px 0 6px;color:var(--pavement);font-size:13px;}
+
+.scenario{border:1px solid var(--rule);border-left:6px solid var(--blue);padding:20px 24px;margin:22px 0;max-width:900px;background:var(--white);}
+.scenario.adv{border-left-color:var(--deep-blue);}
+.scenario .sc-tag{display:inline-block;font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);padding:3px 12px;margin-bottom:10px;}
+.scenario.adv .sc-tag{background:var(--deep-blue);}
+.scenario h3{margin-top:4px;}
+
+.worked{background:var(--tint-stone);border:1px solid var(--rule);padding:26px 30px;margin:24px 0;max-width:920px;}
+.worked .w-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);display:inline-block;padding:4px 14px;margin-bottom:14px;}
+.worked .w-step{display:flex;gap:16px;margin-bottom:14px;}
+.worked .w-step .n{flex:0 0 34px;height:34px;border-radius:50%;background:var(--blue);color:var(--white);font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.worked .w-step .t{flex:1;font-size:14px;}
+.math{font-family:var(--mono);background:var(--white);border:1px solid var(--rule);padding:12px 16px;font-size:13px;color:var(--deep-blue);margin:10px 0;display:block;overflow-x:auto;}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0;max-width:920px;}
+.kpi{background:var(--white);border:1px solid var(--rule);border-top:4px solid var(--blue);padding:16px;}
+.kpi .k-num{font-size:30px;font-weight:bold;color:var(--blue);line-height:1.1;}
+.kpi .k-cap{font-size:11.5px;color:var(--slate);margin-top:6px;line-height:1.4;}
+
+.glossary dt{font-weight:bold;color:var(--blue);margin-top:14px;font-size:14.5px;}
+.glossary dd{margin-left:0;font-size:13.5px;color:var(--pavement);max-width:840px;}
+
+.ref-block{border:1px solid var(--rule);padding:14px 18px;margin-bottom:10px;max-width:880px;background:var(--white);}
+.ref-block .r-num{color:var(--blue);font-weight:bold;margin-right:10px;}
+.ref-block .r-src{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--slate);}
+.ref-block .r-title{font-weight:bold;font-size:14px;margin:2px 0;}
+.ref-block .r-url{font-family:var(--mono);font-size:12px;color:var(--lt-blue);word-break:break-all;}
+
+/* ============ ANIMATED DIAGRAMS ============ */
+.anim-frame{border:1px solid var(--rule);background:var(--white);padding:22px 24px 14px;margin:22px 0;max-width:920px;}
+.anim-frame .a-title{font-size:11px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:4px;}
+.anim-frame .a-sub{font-size:12.5px;color:var(--slate);margin-bottom:14px;}
+.anim-frame svg{width:100%;height:auto;display:block;}
+.anim-frame .a-caption{font-size:11.5px;color:var(--slate);margin-top:10px;border-top:1px solid var(--rule);padding-top:8px;}
+.anim-badge{display:inline-block;font-size:9px;letter-spacing:2px;color:var(--white);background:var(--lt-blue);padding:2px 8px;margin-left:8px;vertical-align:middle;border-radius:8px;}
+
+/* packet dot travelling the request path */
+@keyframes pkt-req{
+  0%{transform:translate(0,0);opacity:0;}
+  4%{opacity:1;}
+  22%{transform:translate(170px,0);}
+  38%{transform:translate(340px,0);}
+  40%{transform:translate(340px,0);}
+  58%{transform:translate(510px,0);}
+  60%{transform:translate(510px,0);}
+  78%{transform:translate(680px,0);}
+  96%{opacity:1;}
+  100%{transform:translate(680px,0);opacity:0;}
+}
+@keyframes pkt-resp{
+  0%,50%{transform:translate(680px,42px);opacity:0;}
+  54%{opacity:1;}
+  70%{transform:translate(453px,42px);}
+  85%{transform:translate(227px,42px);}
+  96%{opacity:1;}
+  100%{transform:translate(0,42px);opacity:0;}
+}
+.pkt-req{animation:pkt-req 6s linear infinite;}
+.pkt-resp{animation:pkt-resp 6s linear infinite;}
+@keyframes node-pulse{0%,100%{stroke-width:1.5;}50%{stroke-width:3.5;}}
+.node-live rect{animation:node-pulse 3s ease-in-out infinite;}
+
+/* latency ladder bars grow */
+@keyframes bar-grow{from{width:0;}to{width:var(--bw);}}
+.lat-row{display:flex;align-items:center;gap:14px;margin-bottom:9px;max-width:920px;}
+.lat-row .l-label{flex:0 0 300px;font-size:12.5px;text-align:right;color:var(--pavement);}
+.lat-row .l-track{flex:1;background:var(--tint-stone);height:20px;position:relative;}
+.lat-row .l-bar{height:100%;background:var(--blue);width:var(--bw);animation:bar-grow 1.6s ease-out both;}
+.lat-row.hi .l-bar{background:var(--lt-blue);}
+.lat-row .l-val{flex:0 0 110px;font-family:var(--mono);font-size:12px;color:var(--deep-blue);font-weight:bold;}
+
+/* scaling stages cycle-highlight */
+@keyframes stage-cycle{0%,100%{background:var(--tint-stone);border-top-color:var(--stone);}12%,22%{background:var(--tint-blue);border-top-color:var(--blue);}}
+.scale-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0;}
+.scale-strip .st{background:var(--tint-stone);border-top:4px solid var(--stone);padding:12px;font-size:11.5px;animation:stage-cycle 12s ease-in-out infinite;}
+.scale-strip .st:nth-child(1){animation-delay:0s;}
+.scale-strip .st:nth-child(2){animation-delay:2s;}
+.scale-strip .st:nth-child(3){animation-delay:4s;}
+.scale-strip .st:nth-child(4){animation-delay:6s;}
+.scale-strip .st:nth-child(5){animation-delay:8s;}
+.scale-strip .st:nth-child(6){animation-delay:10s;}
+.scale-strip .st .t{font-weight:bold;font-size:12px;color:var(--pavement);margin-bottom:4px;}
+
+/* dataflow dash animation for pipeline lines */
+@keyframes dashflow{to{stroke-dashoffset:-40;}}
+.flowline{stroke:#3699DA;stroke-width:2.5;stroke-dasharray:7 5;animation:dashflow 1.4s linear infinite;fill:none;}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media print{
+  *{animation:none !important;}
+  nav.toc{display:none;}
+  .grid{display:block;}
+  main{padding:30px;}
+  .cover{page-break-after:always;}
+  section{page-break-inside:avoid;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr;}
+  nav.toc{position:static;height:auto;}
+  main{padding:32px 22px;}
+  .cover{padding:36px 26px;}
+  .cover-title{font-size:40px;}
+  .cover-meta{grid-template-columns:repeat(2,1fr);}
+  .stage-grid,.scale-strip,.kpi-row{grid-template-columns:repeat(2,1fr);}
+}
+
+/* ============ VOL 07 SPECIFIC ANIMATIONS ============ */
+/* autoscale: load bar rises, instances appear */
+@keyframes loadwave{0%,100%{height:22px;}45%,60%{height:86px;}}
+.loadbar{animation:loadwave 8s ease-in-out infinite;transform-origin:bottom;}
+@keyframes inst-appear{0%,38%{opacity:.12;}50%,78%{opacity:1;}92%,100%{opacity:.12;}}
+.inst3{animation:inst-appear 8s ease-in-out infinite;}
+.inst4{animation:inst-appear 8s ease-in-out infinite;animation-delay:.4s;}
+/* cell isolation: fault stays in one cell */
+@keyframes cell-fault{0%,100%{opacity:0;}30%,70%{opacity:1;}}
+.cellfault{animation:cell-fault 6s ease-in-out infinite;}
+
+/* ============ TECHNICAL FAMILY RE-SKIN (Fraunces · IBM Plex Sans · JetBrains Mono) ============ */
+:root{
+  --display:'Fraunces','Times New Roman',serif;
+  --body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;
+  --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+}
+body{font-family:var(--body);}
+.cover-volnum,.cover-title,h2,h3,.scenario h3,.worked h3,.kpi .k-num,.stage .s-num,.glossary dt{font-family:var(--display);}
+.cover-title{font-weight:400;letter-spacing:-0.005em;}
+.cover-volnum{font-weight:400;}
+h2,h3{font-weight:500;}
+.cover-subtitle{font-family:var(--display);font-style:italic;font-weight:400;}
+.lead{font-family:var(--display);font-style:italic;color:var(--slate);}
+.cover-series,.cover-vol-badge,.cover-meta .k,.cover-foot,.sec-eyebrow,h4,
+.callout .c-label,.anim-frame .a-title,.anim-badge,nav.toc .toc-title,
+nav.toc a .n,.scenario .sc-tag,.worked .w-label,.xref,.ref-block .r-src,
+.ref-block .r-url,th,thead th,td .mono,.math{font-family:var(--mono);}
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="cover-top">
+    <div class="cover-series">Self-Learning Primer Series &middot; System Design</div>
+    <div class="cover-vol-badge">Volume 07 &middot; of 14</div>
+  </div>
+  <div class="cover-mid">
+    <div class="cover-volnum">07</div>
+    <div class="cover-title">Scalability Patterns</div>
+    <div class="cover-subtitle">Growing without redesign &mdash; statelessness, boundaries, autoscaling, and cells</div>
+    <p class="cover-lead">Volume 01 told the scaling story in six stages; this volume is the pattern catalogue that gets an estate through them deliberately. Statelessness as the enabling strategy, the monolith-versus-microservices decision made with adult honesty, service boundaries drawn on domain lines rather than org-chart accidents, discovery and mesh, autoscaling that doesn't oscillate, and cell-based architecture &mdash; the pattern that turns scale itself into a blast-radius control.</p>
+    <div class="cover-throughline">Every design is a trade-off made explicit &mdash; scale nothing you can't observe, fail nothing you can't recover, and automate nothing you can't govern.</div>
+  </div>
+  <div>
+    <div class="cover-meta">
+      <div><div class="k">Volume</div><div class="v">07 of 14</div></div>
+      <div><div class="k">Domain</div><div class="v">System Design</div></div>
+      <div><div class="k">Audience</div><div class="v">Consultants &amp; Architects</div></div>
+      <div><div class="k">Version</div><div class="v">1.0 &middot; Jul 2026</div></div>
+      <div><div class="k">Reading Time</div><div class="v">~55 minutes</div></div>
+    </div>
+    <div class="cover-foot"><span>Self-Learning Primer Series</span><span>Scroll to begin &darr;</span></div>
+  </div>
+</div>
+
+<div class="grid">
+<nav class="toc">
+  <div class="toc-title">Contents</div>
+  <a href="#s01"><span class="n">01</span>Growth Without Redesign</a>
+  <a href="#s02"><span class="n">02</span>Statelessness as Strategy</a>
+  <a href="#s03"><span class="n">03</span>Monolith vs Microservices</a>
+  <a href="#s04"><span class="n">04</span>Drawing Service Boundaries</a>
+  <a href="#s05"><span class="n">05</span>Discovery &amp; the Mesh</a>
+  <a href="#s06"><span class="n">06</span>Autoscaling</a>
+  <a href="#s07"><span class="n">07</span>Cell-Based Architecture</a>
+  <a href="#s08"><span class="n">08</span>Worked Example A &middot; Decomposing the Case Platform</a>
+  <a href="#s09"><span class="n">09</span>Worked Example B &middot; Autoscaling Detection</a>
+  <a href="#s10"><span class="n">10</span>Worked Example C &middot; Payment Cells</a>
+  <a href="#s11"><span class="n">11</span>The Consultant's Lens</a>
+  <a href="#s12"><span class="n">12</span>Glossary</a>
+  <a href="#s13"><span class="n">13</span>References &amp; Reading Order</a>
+</nav>
+
+<main>
+
+<section id="s01">
+  <div class="sec-eyebrow">Section 01</div>
+  <h2>Growth Without Redesign</h2>
+  <p class="lead">Scalability (Vol 01) is the shape of the cost curve as load grows. Patterns exist because the naive shape is a step function: the system works, works, works &mdash; then requires a rewrite. Good architecture replaces rewrites with additions.</p>
+  <ul>
+    <li><strong>The universal move is copying:</strong> more instances of the same thing behind a distributor (Vol 02's LB, Vol 05's consumer groups). Everything in this volume is about what makes copying safe &mdash; and what silently prevents it.</li>
+    <li><strong>The universal obstacle is state:</strong> Vol 01's asymmetry, still in charge. Every pattern here either removes state from the copied thing (Section 02) or partitions the stateful thing along the same lines as the compute (Section 07).</li>
+    <li><strong>The universal cost is coordination:</strong> more parts, more communication, more Vol 06. Scaling patterns are judged not by how big they can get but by how little coordination they need per unit of growth.</li>
+  </ul>
+</section>
+
+<section id="s02">
+  <div class="sec-eyebrow">Section 02</div>
+  <h2>Statelessness as Strategy</h2>
+  <p class="lead">A stateless service holds nothing between requests that matters &mdash; any instance can serve any request, so instances become interchangeable, killable, and copyable. It is less a property than a discipline about where state is allowed to live.</p>
+  <table class="neutral">
+    <tr><th>State that sneaks in</th><th>Why it breaks copying</th><th>Where it goes instead</th></tr>
+    <tr><td>Session data in memory</td><td>Requests must return to "their" instance; LB affinity becomes load skew</td><td>Distributed cache with TTL (Vol 04); or signed tokens carrying the session</td></tr>
+    <tr><td>Local file uploads / temp artifacts</td><td>The next request lands elsewhere and the file is gone</td><td>Object storage (Vol 03), addressed by key</td></tr>
+    <tr><td>In-process job queues &amp; schedulers</td><td>Scale-in kills queued work; duplicates on scale-out</td><td>The backbone (Vol 05) with idempotent workers</td></tr>
+    <tr><td>Local caches of mutable truth</td><td>Instances disagree; users see flapping answers</td><td>Versioned shared cache, or accept and bound the drift (Vol 04 L1 rules)</td></tr>
+    <tr><td>"Just one" singleton responsibility</td><td>The un-copyable instance becomes the ceiling and the SPOF</td><td>Leader election (Vol 06) if truly singular; usually, partition the responsibility</td></tr>
+  </table>
+  <p><strong>The test:</strong> can operations kill any instance at any moment with zero data loss and zero user-visible error beyond a retried request? If yes, horizontal scaling, rolling deploys, and spot capacity are all free. If no, the exceptions list <em>is</em> the technical-debt register &mdash; and a fine due-diligence artefact.</p>
+</section>
+
+<section id="s03">
+  <div class="sec-eyebrow">Section 03</div>
+  <h2>Monolith vs Microservices</h2>
+  <p class="lead">The industry's most fashion-driven decision, made honest by naming what each shape actually optimizes. Microservices trade local simplicity for independent deployability and scaling &mdash; a trade that pays only when the independence is real and needed.</p>
+  <table>
+    <tr><th></th><th>Modular monolith</th><th>Microservices</th></tr>
+    <tr><td>Deploy unit</td><td>One &mdash; everything ships together</td><td>Many &mdash; teams ship independently</td></tr>
+    <tr><td>Calls between modules</td><td>In-process: nanoseconds, transactional, refactorable</td><td>Network: Vol 02's toll per call, Vol 06's sagas per workflow</td></tr>
+    <tr><td>Scaling</td><td>Whole-app copies (fine until profiles diverge wildly)</td><td>Per-service &mdash; scale detection 20&times; without touching case UI</td></tr>
+    <tr><td>Failure isolation</td><td>Shared fate within the process</td><td>Real bulkheads &mdash; if dependencies are handled (Vol 08)</td></tr>
+    <tr><td>Operational cost</td><td>One thing to run</td><td>A platform to run: discovery, mesh, observability, CI/CD &times;N</td></tr>
+    <tr><td>Honest prerequisite</td><td>Module discipline (or it rots into a big ball of mud)</td><td>Multiple autonomous teams + platform engineering capacity</td></tr>
+  </table>
+  <ul>
+    <li><strong>The decision rule that survives contact:</strong> split when <em>team</em> and <em>scaling</em> boundaries both demand it, not before. Vol 01's stage lesson applies &mdash; a well-modularized monolith is a valid destination, and the cheapest one to leave <em>later</em> if boundaries were kept clean.</li>
+    <li><strong>The distributed monolith is the worst of both:</strong> services that must deploy together, share a database, and call each other synchronously in chains have bought the network toll and the operational estate while keeping the coupling. It is the most common end-state of fashion-driven decomposition &mdash; and the most common finding in Section 08's kind of engagement.</li>
+  </ul>
+</section>
+
+<section id="s04">
+  <div class="sec-eyebrow">Section 04</div>
+  <h2>Drawing Service Boundaries</h2>
+  <p class="lead">If you do split, where you cut determines everything downstream. Good boundaries minimize the conversations that cross them &mdash; in data, in calls, and in meetings.</p>
+  <ul>
+    <li><strong>Cut along the domain, not the layers.</strong> Vertical slices owning their data (payments, screening, case management) scale and deploy independently; horizontal layers (a "database service", a "business logic service") guarantee every request crosses every boundary &mdash; maximal coupling by construction.</li>
+    <li><strong>One writer per fact (Vol 03's rule, now organizational):</strong> each service owns its data; others get APIs or events (Vol 05's event-carried state), never a shared table. The shared database is the load-bearing anti-pattern &mdash; it welds deploys together and makes every schema change a summit.</li>
+    <li><strong>Boundaries follow invariants:</strong> things that must be transactionally consistent (Vol 06) belong <em>inside</em> one service; things that can be eventually consistent may cross. The four-eyes SAR invariant lives wholly in case management; "statements reflect payments" crosses on events. Draw the line where the consistency requirement weakens.</li>
+    <li><strong>Test with the change scenario:</strong> "we add a new screening list type" &mdash; how many services change? If routine business changes fan out across three-plus services, the boundaries encode the org chart of two years ago, not the domain.</li>
+  </ul>
+</section>
+
+<section id="s05">
+  <div class="sec-eyebrow">Section 05</div>
+  <h2>Discovery &amp; the Mesh</h2>
+  <p class="lead">Copies come and go; callers need to find current, healthy instances without hardcoding anything. Discovery answers "where is the service?"; the mesh answers "and who handles all the per-call plumbing?"</p>
+  <ul>
+    <li><strong>Discovery in one line:</strong> a registry (consensus-backed &mdash; Vol 06 in the basement again) tracks healthy instances; callers resolve through it, via client libraries, DNS, or a platform's built-in service abstraction. In containerized estates this is table stakes you configure, not build.</li>
+    <li><strong>The mesh:</strong> sidecar or node-level proxies handling mTLS (Vol 02), retries/timeouts/deadlines (uniformly, at last), traffic splitting for canaries, and telemetry (Vol 09) &mdash; the cross-cutting call policy moved out of N codebases into one control plane.</li>
+    <li><strong>The honest cost:</strong> another distributed system in the request path &mdash; latency (small), operational surface (real), and upgrade choreography. Adopt when service count and polyglot spread make library-based uniformity unmanageable; below ~a dozen services, well-configured libraries and the gateway usually suffice.</li>
+    <li><strong>Governance dividend for FS:</strong> the mesh's uniform mTLS and per-call telemetry double as control evidence &mdash; "all internal traffic is mutually authenticated and logged" becomes a platform property you demonstrate once <span class="xref">Vol 10</span>.</li>
+  </ul>
+</section>
+
+<section id="s06">
+  <div class="sec-eyebrow">Section 06</div>
+  <h2>Autoscaling <span class="anim-badge">Animated</span></h2>
+  <p class="lead">Autoscaling matches capacity to load automatically &mdash; the payoff of Section 02's discipline. Done well it converts Vol 01's peak factors from provisioning problems into billing line-items; done naively it oscillates, lags, or scales into a downstream bottleneck.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">Scale-Out on Load</div>
+    <div class="a-sub">The load wave rises; instances 3 and 4 join the pool, absorb the peak, and drain away as load subsides.</div>
+    <svg viewBox="0 0 860 200" xmlns="http://www.w3.org/2000/svg" aria-label="Animated autoscaling adding instances as load rises">
+      <text x="60" y="40" font-family="Arial" font-size="11" font-weight="bold" fill="#404040">LOAD</text>
+      <rect x="120" y="30" width="46" height="110" fill="#F0F0F1" stroke="#A7A9AC" stroke-width="1"/>
+      <rect class="loadbar" x="126" y="118" width="34" height="22" fill="#3699DA" style="transform-box:fill-box;"/>
+      <text x="60" y="120" font-family="Arial" font-size="9" fill="#6D6E71">queue depth /</text>
+      <text x="60" y="132" font-family="Arial" font-size="9" fill="#6D6E71">p99 / lag</text>
+      <line x1="200" y1="85" x2="270" y2="85" stroke="#D6DCEA" stroke-width="2"/>
+      <text x="205" y="76" font-family="Arial" font-size="9" fill="#6D6E71">signal</text>
+      <g><rect x="280" y="30" width="120" height="50" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/><text x="340" y="59" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">INSTANCE 1</text></g>
+      <g><rect x="280" y="95" width="120" height="50" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/><text x="340" y="124" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">INSTANCE 2</text></g>
+      <g class="inst3"><rect x="430" y="30" width="120" height="50" fill="#E6F2FA" stroke="#3699DA" stroke-width="1.5" stroke-dasharray="5 3"/><text x="490" y="54" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">INSTANCE 3</text><text x="490" y="69" font-family="Arial" font-size="8.5" fill="#6D6E71" text-anchor="middle">scaled out</text></g>
+      <g class="inst4"><rect x="430" y="95" width="120" height="50" fill="#E6F2FA" stroke="#3699DA" stroke-width="1.5" stroke-dasharray="5 3"/><text x="490" y="119" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">INSTANCE 4</text><text x="490" y="134" font-family="Arial" font-size="8.5" fill="#6D6E71" text-anchor="middle">scaled out</text></g>
+      <text x="600" y="60" font-family="Arial" font-size="10" fill="#6D6E71">joins on sustained signal,</text>
+      <text x="600" y="74" font-family="Arial" font-size="10" fill="#6D6E71">drains gracefully on scale-in</text>
+      <text x="600" y="110" font-family="Arial" font-size="10" fill="#6D6E71">ceiling: partitions (Vol 05),</text>
+      <text x="600" y="124" font-family="Arial" font-size="10" fill="#6D6E71">downstream capacity (Vol 04/03)</text>
+    </svg>
+    <div class="a-caption">The instances pulse in and out with the wave &mdash; in production the asymmetry matters: scale out fast, scale in slow.</div>
+  </div>
+
+  <ul>
+    <li><strong>Pick signals that measure demand, not comfort:</strong> CPU lies for IO-bound services. Queue depth, consumer lag (Vol 05), in-flight requests, and p99 latency track real pressure. Scale on the signal that saturates first &mdash; found by load testing, not intuition.</li>
+    <li><strong>Respect the physics of the loop:</strong> boot + warm-up time (JIT, caches &mdash; Vol 04's cold-start avalanche in miniature) means reactive scaling always lags a spike. Defenses: headroom floors, predictive schedules for known peaks (paydays, list updates &mdash; the calendar is public), and pre-scaling hooks from upstream signals.</li>
+    <li><strong>Dampen or oscillate:</strong> cooldowns, stabilization windows, and asymmetric policies (out fast, in slow) prevent flapping; graceful drain (finish in-flight work, commit offsets &mdash; Vol 05's rebalance choreography) makes scale-in a non-event.</li>
+    <li><strong>Autoscaling propagates load, not capacity:</strong> 4&times; the consumers is 4&times; the database connections and 4&times; the downstream QPS. The scaling unit must be the <em>path</em>, or the pattern just relocates the outage &mdash; Section 07's cells make this containment structural.</li>
+  </ul>
+</section>
+
+<section id="s07">
+  <div class="sec-eyebrow">Section 07</div>
+  <h2>Cell-Based Architecture <span class="anim-badge">Animated</span></h2>
+  <p class="lead">A cell is a complete, self-sufficient copy of the service stack &mdash; compute, cache, data partition &mdash; serving a fixed slice of customers. Scale by adding cells; contain failures to one cell's slice. The pattern where scaling and resilience become the same design.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">Cells: Scale Unit = Blast Radius</div>
+    <div class="a-sub">A thin router assigns each customer to a home cell. A fault (pulsing) in Cell 2 affects only its slice &mdash; Cells 1 and 3 never notice.</div>
+    <svg viewBox="0 0 860 230" xmlns="http://www.w3.org/2000/svg" aria-label="Animated cell-based architecture with a fault contained to one cell">
+      <g><rect x="330" y="14" width="200" height="40" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/><text x="430" y="33" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">CELL ROUTER</text><text x="430" y="47" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">thin &middot; customer &rarr; home cell</text></g>
+      <line x1="380" y1="54" x2="185" y2="90" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="430" y1="54" x2="430" y2="90" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="480" y1="54" x2="675" y2="90" stroke="#D6DCEA" stroke-width="2"/>
+      <g>
+        <rect x="90" y="90" width="190" height="110" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1.5"/>
+        <text x="185" y="112" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">CELL 1</text>
+        <text x="185" y="130" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">app + cache + data slice</text>
+        <text x="185" y="146" font-family="Arial" font-size="9" fill="#27AE60" text-anchor="middle">&#10003; serving customers A&ndash;H</text>
+      </g>
+      <g>
+        <rect x="335" y="90" width="190" height="110" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1.5"/>
+        <text x="430" y="112" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">CELL 2</text>
+        <text x="430" y="130" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">app + cache + data slice</text>
+        <text x="430" y="146" font-family="Arial" font-size="9" fill="#C0392B" text-anchor="middle">&#10007; degraded &mdash; customers I&ndash;P</text>
+        <g class="cellfault"><rect x="335" y="90" width="190" height="110" fill="none" stroke="#C0392B" stroke-width="3"/></g>
+      </g>
+      <g>
+        <rect x="580" y="90" width="190" height="110" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1.5"/>
+        <text x="675" y="112" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">CELL 3</text>
+        <text x="675" y="130" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">app + cache + data slice</text>
+        <text x="675" y="146" font-family="Arial" font-size="9" fill="#27AE60" text-anchor="middle">&#10003; serving customers Q&ndash;Z</text>
+      </g>
+      <text x="90" y="222" font-family="Arial" font-size="10" fill="#6D6E71">No shared state between cells. Adding capacity = stamping Cell 4 from the template. Red/green semantic: health only.</text>
+    </svg>
+    <div class="a-caption">The router must stay radically simple (it is the one shared component); cell assignment is Vol 03's directory partitioning with a resilience purpose. Vol 06's home-region pattern was cells at geographic scale.</div>
+  </div>
+
+  <ul>
+    <li><strong>Why big estates converge here:</strong> capacity ceilings per cell keep every component in its tested envelope; deployments roll cell-by-cell (a bad release hurts one slice, then stops); noisy neighbours are structurally contained; and failure math changes from "the platform is down" to "6% of customers are degraded".</li>
+    <li><strong>The costs, named:</strong> N&times; the infrastructure footprint at partial utilization, cell rebalancing as a real migration procedure, cross-cell flows becoming explicit messages (Vol 06's inter-region saga hops), and fleet-wide observability that must aggregate without coupling <span class="xref">Vol 09</span>.</li>
+  </ul>
+</section>
+
+<section id="s08">
+  <div class="sec-eyebrow">Section 08</div>
+  <h2>Worked Example A &middot; Decomposing the Case Platform</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Decomposition</span>
+    <h3>The brief</h3>
+    <p>The bank's monolithic investigations platform (Vol 03's case store plus alert triage, screening review queues, SAR drafting, and reporting) deploys monthly with two-week regression cycles; the detection-adjacent modules need weekly change. Leadership wants "microservices". Advise and design.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Interrogate the driver (Section 03).</strong> The pain is deploy coupling, concentrated in triage rules and queue logic; case workflow and SAR drafting change quarterly. Full decomposition is over-treatment &mdash; the honest target is two or three deploy units, not twelve services.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Cut on invariants (Section 04).</strong> The four-eyes SAR invariant and case state machine stay together (one service, serializable where Vol 03 said). Alert triage &mdash; stateless rules over the Vol 05 alert stream &mdash; extracts cleanly: its "boundary crossing" is already event-shaped. Reporting becomes a CQRS projection (Vol 05) off case events; zero synchronous coupling.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Strangler, not big bang.</strong> Triage extracts first behind the existing API (gateway routes by path &mdash; Vol 02); the monolith keeps serving everything else. Each extraction ships value alone; the program survives a budget cut at any point &mdash; the property big-bang rewrites never have.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Refuse the shared database.</strong> Triage gets its own store (rule state, queue positions) and consumes case context via event-carried state. The alternative &mdash; both services on the case schema &mdash; would be the distributed monolith, named in the design record as the rejected option so it stays rejected.</div></div>
+    <div class="w-step"><div class="n">5</div><div class="t"><strong>Success criteria that bite:</strong> triage deploys weekly with zero case-platform regressions run; the "add a screening list type" change scenario (Section 04's test) touches one service. If after two quarters those hold, further decomposition is evaluated &mdash; not assumed.</div></div>
+  </div>
+</section>
+
+<section id="s09">
+  <div class="sec-eyebrow">Section 09</div>
+  <h2>Worked Example B &middot; Autoscaling the Detection Service</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Elasticity</span>
+    <h3>The brief</h3>
+    <p>The Vol 05 TM backbone's detection consumer group (24 partitions, entity-keyed, stateful per entity) must ride the 5&times; payday surge without breaching the 15-minute lag SLA &mdash; and without melting the feature store it reads (Vol 04's cache in front of Vol 03's stores). Design the autoscaling.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Signal: consumer lag, directly (Section 06).</strong> Not CPU &mdash; detection is IO-and-model-bound. Policy: sustained lag growth over 3 minutes &rarr; scale out; lag near zero for 20 minutes &rarr; scale in by one. Asymmetry deliberate.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Ceiling honored: 24 partitions = 24 consumers max (Vol 05).</strong> Load test says ~55 events/s per instance sustained &rarr; 24 instances &asymp; 1,300/s &mdash; covers the 5&times; payday (600&times;5=3,000/s? No: 600 is design <em>average-peak</em>; payday peak is the 1,000/s burst envelope &times; seasonal factor). The arithmetic exposes a real finding: payday peak ~3,000/s exceeds the partition ceiling's capacity. Remediation: raise per-instance throughput (batch feature reads) <em>and</em> plan the partition expansion (Vol 05's semi-permanent warning &mdash; scheduled, with re-keying accepted at a version boundary).</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Warm-up and state (Section 02's exceptions).</strong> Per-entity detection state is checkpointed to the state store, not held only in memory &mdash; so new instances resume from checkpoints after rebalance. Boot-to-productive measured at 90s; predictive schedule pre-scales to 20 instances at 06:00 on paydays (the calendar is known), reactive policy handles the residual.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Protect the downstream (Section 06's last rule).</strong> Feature-store client uses a per-instance concurrency cap; aggregate cap = instances &times; per-instance &mdash; sized against Vol 04's cache-miss math so a cold-cache payday cannot stampede the profile DB. The path scales as a unit or not at all.</div></div>
+  </div>
+</section>
+
+<section id="s10">
+  <div class="sec-eyebrow">Section 10</div>
+  <h2>Worked Example C &middot; Payment Cells</h2>
+  <div class="scenario adv">
+    <span class="sc-tag">Scenario &middot; Cellularization</span>
+    <h3>The brief</h3>
+    <p>The payment platform (Vols 02/05/06 storyline) now serves 30&times; the corporate clients of its design point. Incidents, when they happen, are platform-wide; every deploy is a bet staking all clients. The board asks for a structural answer. Design the cell migration.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Define the cell (Section 07).</strong> One cell = API + orchestrator + instruction store + outbox relay + local cache, sized for ~2,000 clients (a tested envelope: ~40 QPS sustained, well inside every component's comfort zone). Scheme connectivity stays a shared, heavily-guarded utility &mdash; some things are singletons by counterparty design; they get Vol 08's full protection instead.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Cell assignment = client homing.</strong> The router maps client &rarr; cell (directory, Vol 03; same shape as Vol 06's home regions &mdash; and it composes: regions contain cells). Router discipline: resolve-and-forward only, config-only changes, no business logic ever &mdash; it is the shared fate component, kept too simple to fail interestingly.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Deploys become cell waves.</strong> Canary cell (internal + consenting pilot clients) &rarr; 1 cell &rarr; 25% &rarr; fleet, with automated rollback on cell-level SLO breach (Vol 09's metrics, per-cell by construction). The all-clients bet is structurally retired.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>State the costs to the board, unvarnished.</strong> ~20&ndash;30% infrastructure overhead at cell-level utilization targets; client re-homing as a documented migration (used for rebalancing and offboarding); cross-cell reporting via the event backbone's fleet-wide projections. Benefit line: worst-case incident blast radius drops from 100% of clients to ~7%, and the resilience statement to regulators now contains a number instead of an adjective <span class="xref">Vol 08</span>.</div></div>
+  </div>
+</section>
+
+<section id="s11">
+  <div class="sec-eyebrow">Section 11</div>
+  <h2>The Consultant's Lens</h2>
+  <p class="lead">Five questions that locate an estate's scaling maturity in one meeting.</p>
+  <table>
+    <tr><th>#</th><th>The question</th><th>What it exposes</th></tr>
+    <tr><td>1</td><td>"Can ops kill any instance right now with no data loss? List the exceptions."</td><td>Statelessness reality; the exceptions list is the debt register</td></tr>
+    <tr><td>2</td><td>"Which services must deploy together, and who shares a database with whom?"</td><td>The distributed monolith, found in two questions</td></tr>
+    <tr><td>3</td><td>"What signal scales your hottest service, and what's the ceiling it will hit first?"</td><td>Autoscaling on comfort metrics; unplanned partition/downstream ceilings</td></tr>
+    <tr><td>4</td><td>"When your busiest component has its worst incident, what fraction of customers feel it?"</td><td>Blast-radius thinking; whether scale units double as failure units</td></tr>
+    <tr><td>5</td><td>"Show me the last routine business change and count the services it touched."</td><td>Boundary quality &mdash; measured, not asserted</td></tr>
+  </table>
+</section>
+
+<section id="s12">
+  <div class="sec-eyebrow">Section 12</div>
+  <h2>Glossary</h2>
+  <dl class="glossary">
+    <dt>Cell / cell router</dt><dd>A self-sufficient full-stack copy serving a fixed customer slice; the thin shared component assigning customers to cells.</dd>
+    <dt>Cooldown / stabilization window</dt><dd>Autoscaler damping intervals preventing oscillation between scale decisions.</dd>
+    <dt>Distributed monolith</dt><dd>Services coupled in deploys, data, and synchronous chains &mdash; microservice costs with monolith coupling.</dd>
+    <dt>Graceful drain</dt><dd>Scale-in choreography: stop intake, finish in-flight work, commit positions, exit.</dd>
+    <dt>Horizontal / vertical scaling</dt><dd>More copies vs. bigger machines (Vol 01); this volume is the practice of the former.</dd>
+    <dt>Modular monolith</dt><dd>Single deploy unit with enforced internal boundaries &mdash; the honest baseline and cheapest exit-preserver.</dd>
+    <dt>Noisy neighbour</dt><dd>A tenant or workload degrading co-located others; contained by quotas, bulkheads, or cells.</dd>
+    <dt>Service discovery</dt><dd>Registry-based resolution of healthy instance addresses at call time.</dd>
+    <dt>Service mesh</dt><dd>Proxy layer applying per-call policy (mTLS, retries, deadlines, telemetry) uniformly from a control plane.</dd>
+    <dt>Sidecar</dt><dd>Per-instance proxy container implementing mesh data-plane functions.</dd>
+    <dt>Strangler pattern</dt><dd>Incremental extraction behind a routing facade, retiring the monolith path by path.</dd>
+    <dt>Warm-up time</dt><dd>Boot-to-productive delay (JIT, caches, checkpoints) bounding how fast reactive scaling can respond.</dd>
+  </dl>
+</section>
+
+<section id="s13">
+  <div class="sec-eyebrow">Section 13</div>
+  <h2>References &amp; Reading Order</h2>
+  <p class="lead">Order: 1&ndash;2 for the decomposition decision, 3&ndash;4 for boundaries, 5&ndash;7 for elasticity and cells.</p>
+  <div class="ref-block"><span class="r-num">01</span><span class="r-src">Fowler</span><div class="r-title">MonolithFirst &amp; Microservice Prerequisites &mdash; the fashion antidote</div><div class="r-url">martinfowler.com/bliki/MonolithFirst.html</div></div>
+  <div class="ref-block"><span class="r-num">02</span><span class="r-src">Newman &middot; O'Reilly</span><div class="r-title">Building Microservices (2nd ed.) &mdash; boundaries, decomposition, ownership</div><div class="r-url">samnewman.io/books/building_microservices_2nd_edition</div></div>
+  <div class="ref-block"><span class="r-num">03</span><span class="r-src">Evans / Vernon</span><div class="r-title">Domain-Driven Design &amp; Implementing DDD &mdash; bounded contexts as service boundaries</div><div class="r-url">domainlanguage.com/ddd</div></div>
+  <div class="ref-block"><span class="r-num">04</span><span class="r-src">Fowler</span><div class="r-title">Strangler Fig Application &mdash; incremental replacement pattern</div><div class="r-url">martinfowler.com/bliki/StranglerFigApplication.html</div></div>
+  <div class="ref-block"><span class="r-num">05</span><span class="r-src">Kubernetes Docs</span><div class="r-title">Horizontal Pod Autoscaling &mdash; signals, stabilization, behavior policies</div><div class="r-url">kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale</div></div>
+  <div class="ref-block"><span class="r-num">06</span><span class="r-src">AWS Builders' Library</span><div class="r-title">Workload Isolation Using Shuffle-Sharding &mdash; and the cell-based architecture whitepaper</div><div class="r-url">aws.amazon.com/builders-library/workload-isolation-using-shuffle-sharding</div></div>
+  <div class="ref-block"><span class="r-num">07</span><span class="r-src">Istio / Envoy Docs</span><div class="r-title">Service mesh concepts &mdash; traffic management, security, telemetry</div><div class="r-url">istio.io/latest/docs/concepts</div></div>
+  <div class="callout" style="margin-top:20px;">
+    <div class="c-label">Next in the series</div>
+    <strong>Volume 08 &middot; Reliability &amp; Resilience</strong> &mdash; how systems fail well: failure taxonomies, bulkheads and circuit breakers, load shedding, failover and DR, designed degraded modes, and chaos engineering as the proof.
+  </div>
+</section>
+
+<div style="border-top:1px solid var(--rule);padding-top:18px;margin-top:40px;font-size:11px;color:var(--slate);letter-spacing:2px;text-transform:uppercase;">
+  System Design Series &middot; Vol 07 of 14 &middot; Scalability Patterns
+</div>
+
+</main>
+</div>
+<footer style="background:#182534;color:#A7A9AC;padding:26px 40px;font-size:12px;letter-spacing:1px;text-align:center;font-family:var(--mono,'JetBrains Mono',monospace);">Infosys Consulting&nbsp;·&nbsp;System Design Series&nbsp;·&nbsp;Vol. 07 of 14 — Scalability Patterns&nbsp;·&nbsp;<a href="index.html" style="color:#3699DA;text-decoration:none;">Series index →</a></footer>
+</body>
+</html>

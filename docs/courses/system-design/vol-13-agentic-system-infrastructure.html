@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>System Design Series · Vol 13 · Agentic System Infrastructure</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&family=IBM+Plex+Sans:ital,wght@0,300..700;1,300..700&family=JetBrains+Mono:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --deep-blue:#182534; --blue:#007CC3; --lt-blue:#3699DA; --pavement:#404040;
+  --stone:#A7A9AC; --slate:#6D6E71; --tint-blue:#E6F2FA; --tint-stone:#F0F0F1;
+  --rule:#D6DCEA; --white:#FFFFFF;
+  --sev-high:#C0392B; --sev-med:#E67E22; --sev-low:#27AE60;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:Arial,Helvetica,sans-serif;color:var(--pavement);background:var(--white);font-size:15px;line-height:1.65;}
+
+/* ============ COVER PAGE ============ */
+.cover{min-height:100vh;background:var(--deep-blue);color:var(--white);display:flex;flex-direction:column;justify-content:space-between;padding:56px 72px;page-break-after:always;}
+.cover-top{display:flex;justify-content:space-between;align-items:flex-start;}
+.cover-series{font-size:12px;letter-spacing:4px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;}
+.cover-vol-badge{font-size:12px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;}
+.cover-mid{margin:40px 0;}
+.cover-volnum{font-size:110px;font-weight:bold;color:var(--lt-blue);line-height:1;opacity:.9;}
+.cover-title{font-size:64px;font-weight:bold;line-height:1.08;margin:18px 0 14px;max-width:900px;}
+.cover-subtitle{font-size:22px;color:var(--lt-blue);font-weight:bold;margin-bottom:22px;}
+.cover-lead{font-size:16px;color:#c9d3dc;max-width:760px;line-height:1.7;}
+.cover-throughline{margin-top:26px;padding:16px 22px;border-left:4px solid var(--lt-blue);background:rgba(54,153,218,.08);max-width:760px;font-size:15px;font-style:italic;color:#dbe6ef;}
+.cover-meta{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);margin-top:44px;}
+.cover-meta div{background:var(--deep-blue);padding:16px 18px;}
+.cover-meta .k{font-size:10px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;margin-bottom:6px;}
+.cover-meta .v{font-size:14px;font-weight:bold;color:var(--white);}
+.cover-foot{display:flex;justify-content:space-between;align-items:center;margin-top:40px;font-size:12px;color:var(--stone);letter-spacing:2px;text-transform:uppercase;}
+
+/* ============ LAYOUT GRID ============ */
+.grid{display:grid;grid-template-columns:280px 1fr;min-height:100vh;}
+nav.toc{background:var(--deep-blue);color:var(--white);padding:36px 0;position:sticky;top:0;height:100vh;overflow-y:auto;}
+nav.toc .toc-title{padding:0 26px 14px;font-size:11px;letter-spacing:3px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:12px;}
+nav.toc a{display:block;padding:7px 26px;color:#c9d3dc;text-decoration:none;font-size:12.5px;line-height:1.4;border-left:3px solid transparent;}
+nav.toc a:hover{background:rgba(54,153,218,.14);color:var(--white);border-left-color:var(--lt-blue);}
+nav.toc a .n{color:var(--lt-blue);font-weight:bold;margin-right:8px;}
+main{padding:56px 64px 80px;max-width:1060px;}
+
+/* ============ SECTION STRUCTURE ============ */
+section{margin-bottom:64px;}
+.sec-eyebrow{font-size:11px;letter-spacing:4px;color:var(--blue);text-transform:uppercase;font-weight:bold;margin-bottom:8px;}
+h2{font-size:30px;color:var(--pavement);margin-bottom:14px;line-height:1.2;}
+h3{font-size:19px;color:var(--pavement);margin:26px 0 10px;}
+h4{font-size:15px;color:var(--blue);margin:20px 0 8px;text-transform:uppercase;letter-spacing:1px;}
+p{margin-bottom:13px;max-width:860px;}
+strong{color:var(--pavement);}
+em{color:var(--slate);}
+ul,ol{margin:0 0 14px 24px;max-width:840px;}
+li{margin-bottom:7px;}
+.lead{font-size:17px;color:var(--slate);line-height:1.7;max-width:860px;margin-bottom:20px;}
+
+/* ============ COMPONENTS ============ */
+.callout{border-left:4px solid var(--blue);background:var(--tint-blue);padding:16px 20px;margin:18px 0;max-width:860px;}
+.callout .c-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:6px;}
+.callout.warn{border-left-color:var(--sev-med);background:#FDF3E7;}
+.callout.warn .c-label{color:var(--sev-med);}
+.callout.key{border-left-color:var(--deep-blue);background:var(--tint-stone);}
+.callout.key .c-label{color:var(--deep-blue);}
+
+.xref{display:inline-block;background:var(--tint-blue);color:var(--blue);font-size:11px;font-weight:bold;letter-spacing:1px;padding:2px 10px;border:1px solid var(--lt-blue);border-radius:10px;white-space:nowrap;}
+
+table{border-collapse:collapse;width:100%;max-width:900px;margin:16px 0 22px;font-size:13.5px;}
+th{background:var(--pavement);color:var(--white);text-align:left;padding:10px 14px;font-size:11px;letter-spacing:2px;text-transform:uppercase;}
+td{padding:10px 14px;border:1px solid var(--rule);vertical-align:top;}
+tr:nth-child(even) td{background:var(--tint-blue);}
+table.neutral tr:nth-child(even) td{background:var(--tint-stone);}
+td .mono{font-family:var(--mono);font-size:12.5px;color:var(--deep-blue);font-weight:bold;}
+
+.stage-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0;}
+.stage{background:var(--tint-stone);border-top:4px solid var(--lt-blue);padding:14px;font-size:12.5px;}
+.stage .s-num{font-size:22px;font-weight:bold;color:var(--lt-blue);font-style:italic;}
+.stage .s-title{font-weight:bold;margin:6px 0 6px;color:var(--pavement);font-size:13px;}
+
+.scenario{border:1px solid var(--rule);border-left:6px solid var(--blue);padding:20px 24px;margin:22px 0;max-width:900px;background:var(--white);}
+.scenario.adv{border-left-color:var(--deep-blue);}
+.scenario .sc-tag{display:inline-block;font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);padding:3px 12px;margin-bottom:10px;}
+.scenario.adv .sc-tag{background:var(--deep-blue);}
+.scenario h3{margin-top:4px;}
+
+.worked{background:var(--tint-stone);border:1px solid var(--rule);padding:26px 30px;margin:24px 0;max-width:920px;}
+.worked .w-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);display:inline-block;padding:4px 14px;margin-bottom:14px;}
+.worked .w-step{display:flex;gap:16px;margin-bottom:14px;}
+.worked .w-step .n{flex:0 0 34px;height:34px;border-radius:50%;background:var(--blue);color:var(--white);font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.worked .w-step .t{flex:1;font-size:14px;}
+.math{font-family:var(--mono);background:var(--white);border:1px solid var(--rule);padding:12px 16px;font-size:13px;color:var(--deep-blue);margin:10px 0;display:block;overflow-x:auto;}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0;max-width:920px;}
+.kpi{background:var(--white);border:1px solid var(--rule);border-top:4px solid var(--blue);padding:16px;}
+.kpi .k-num{font-size:30px;font-weight:bold;color:var(--blue);line-height:1.1;}
+.kpi .k-cap{font-size:11.5px;color:var(--slate);margin-top:6px;line-height:1.4;}
+
+.glossary dt{font-weight:bold;color:var(--blue);margin-top:14px;font-size:14.5px;}
+.glossary dd{margin-left:0;font-size:13.5px;color:var(--pavement);max-width:840px;}
+
+.ref-block{border:1px solid var(--rule);padding:14px 18px;margin-bottom:10px;max-width:880px;background:var(--white);}
+.ref-block .r-num{color:var(--blue);font-weight:bold;margin-right:10px;}
+.ref-block .r-src{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--slate);}
+.ref-block .r-title{font-weight:bold;font-size:14px;margin:2px 0;}
+.ref-block .r-url{font-family:var(--mono);font-size:12px;color:var(--lt-blue);word-break:break-all;}
+
+/* ============ ANIMATED DIAGRAMS ============ */
+.anim-frame{border:1px solid var(--rule);background:var(--white);padding:22px 24px 14px;margin:22px 0;max-width:920px;}
+.anim-frame .a-title{font-size:11px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:4px;}
+.anim-frame .a-sub{font-size:12.5px;color:var(--slate);margin-bottom:14px;}
+.anim-frame svg{width:100%;height:auto;display:block;}
+.anim-frame .a-caption{font-size:11.5px;color:var(--slate);margin-top:10px;border-top:1px solid var(--rule);padding-top:8px;}
+.anim-badge{display:inline-block;font-size:9px;letter-spacing:2px;color:var(--white);background:var(--lt-blue);padding:2px 8px;margin-left:8px;vertical-align:middle;border-radius:8px;}
+
+/* packet dot travelling the request path */
+@keyframes pkt-req{
+  0%{transform:translate(0,0);opacity:0;}
+  4%{opacity:1;}
+  22%{transform:translate(170px,0);}
+  38%{transform:translate(340px,0);}
+  40%{transform:translate(340px,0);}
+  58%{transform:translate(510px,0);}
+  60%{transform:translate(510px,0);}
+  78%{transform:translate(680px,0);}
+  96%{opacity:1;}
+  100%{transform:translate(680px,0);opacity:0;}
+}
+@keyframes pkt-resp{
+  0%,50%{transform:translate(680px,42px);opacity:0;}
+  54%{opacity:1;}
+  70%{transform:translate(453px,42px);}
+  85%{transform:translate(227px,42px);}
+  96%{opacity:1;}
+  100%{transform:translate(0,42px);opacity:0;}
+}
+.pkt-req{animation:pkt-req 6s linear infinite;}
+.pkt-resp{animation:pkt-resp 6s linear infinite;}
+@keyframes node-pulse{0%,100%{stroke-width:1.5;}50%{stroke-width:3.5;}}
+.node-live rect{animation:node-pulse 3s ease-in-out infinite;}
+
+/* latency ladder bars grow */
+@keyframes bar-grow{from{width:0;}to{width:var(--bw);}}
+.lat-row{display:flex;align-items:center;gap:14px;margin-bottom:9px;max-width:920px;}
+.lat-row .l-label{flex:0 0 300px;font-size:12.5px;text-align:right;color:var(--pavement);}
+.lat-row .l-track{flex:1;background:var(--tint-stone);height:20px;position:relative;}
+.lat-row .l-bar{height:100%;background:var(--blue);width:var(--bw);animation:bar-grow 1.6s ease-out both;}
+.lat-row.hi .l-bar{background:var(--lt-blue);}
+.lat-row .l-val{flex:0 0 110px;font-family:var(--mono);font-size:12px;color:var(--deep-blue);font-weight:bold;}
+
+/* scaling stages cycle-highlight */
+@keyframes stage-cycle{0%,100%{background:var(--tint-stone);border-top-color:var(--stone);}12%,22%{background:var(--tint-blue);border-top-color:var(--blue);}}
+.scale-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0;}
+.scale-strip .st{background:var(--tint-stone);border-top:4px solid var(--stone);padding:12px;font-size:11.5px;animation:stage-cycle 12s ease-in-out infinite;}
+.scale-strip .st:nth-child(1){animation-delay:0s;}
+.scale-strip .st:nth-child(2){animation-delay:2s;}
+.scale-strip .st:nth-child(3){animation-delay:4s;}
+.scale-strip .st:nth-child(4){animation-delay:6s;}
+.scale-strip .st:nth-child(5){animation-delay:8s;}
+.scale-strip .st:nth-child(6){animation-delay:10s;}
+.scale-strip .st .t{font-weight:bold;font-size:12px;color:var(--pavement);margin-bottom:4px;}
+
+/* dataflow dash animation for pipeline lines */
+@keyframes dashflow{to{stroke-dashoffset:-40;}}
+.flowline{stroke:#3699DA;stroke-width:2.5;stroke-dasharray:7 5;animation:dashflow 1.4s linear infinite;fill:none;}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media print{
+  *{animation:none !important;}
+  nav.toc{display:none;}
+  .grid{display:block;}
+  main{padding:30px;}
+  .cover{page-break-after:always;}
+  section{page-break-inside:avoid;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr;}
+  nav.toc{position:static;height:auto;}
+  main{padding:32px 22px;}
+  .cover{padding:36px 26px;}
+  .cover-title{font-size:40px;}
+  .cover-meta{grid-template-columns:repeat(2,1fr);}
+  .stage-grid,.scale-strip,.kpi-row{grid-template-columns:repeat(2,1fr);}
+}
+
+/* ============ VOL 13 SPECIFIC ANIMATIONS ============ */
+/* agent loop: dot cycles plan -> act -> observe */
+@keyframes loopflow{0%{transform:translate(0,0);opacity:0;}5%{opacity:1;}28%{transform:translate(250px,0);}33%{transform:translate(250px,0);}56%{transform:translate(250px,120px);}61%{transform:translate(250px,120px);}84%{transform:translate(0,120px);}89%{transform:translate(0,120px);}98%{transform:translate(0,6px);opacity:1;}100%{transform:translate(0,0);opacity:0;}}
+.loopdot{animation:loopflow 7s linear infinite;}
+/* approval gate: item waits at gate then proceeds on check */
+@keyframes gatewait{0%{transform:translate(0,0);opacity:0;}8%{opacity:1;}35%{transform:translate(210px,0);}62%{transform:translate(210px,0);}88%{transform:translate(430px,0);opacity:1;}100%{transform:translate(430px,0);opacity:0;}}
+.gatep{animation:gatewait 7s linear infinite;}
+@keyframes gatecheck{0%,50%{opacity:.2;}60%,80%{opacity:1;}90%,100%{opacity:.2;}}
+.gatechk{animation:gatecheck 7s linear infinite;}
+
+/* ============ TECHNICAL FAMILY RE-SKIN (Fraunces · IBM Plex Sans · JetBrains Mono) ============ */
+:root{
+  --display:'Fraunces','Times New Roman',serif;
+  --body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;
+  --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+}
+body{font-family:var(--body);}
+.cover-volnum,.cover-title,h2,h3,.scenario h3,.worked h3,.kpi .k-num,.stage .s-num,.glossary dt{font-family:var(--display);}
+.cover-title{font-weight:400;letter-spacing:-0.005em;}
+.cover-volnum{font-weight:400;}
+h2,h3{font-weight:500;}
+.cover-subtitle{font-family:var(--display);font-style:italic;font-weight:400;}
+.lead{font-family:var(--display);font-style:italic;color:var(--slate);}
+.cover-series,.cover-vol-badge,.cover-meta .k,.cover-foot,.sec-eyebrow,h4,
+.callout .c-label,.anim-frame .a-title,.anim-badge,nav.toc .toc-title,
+nav.toc a .n,.scenario .sc-tag,.worked .w-label,.xref,.ref-block .r-src,
+.ref-block .r-url,th,thead th,td .mono,.math{font-family:var(--mono);}
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="cover-top">
+    <div class="cover-series">Self-Learning Primer Series &middot; System Design</div>
+    <div class="cover-vol-badge">Volume 13 &middot; of 14</div>
+  </div>
+  <div class="cover-mid">
+    <div class="cover-volnum">13</div>
+    <div class="cover-title">Agentic System Infrastructure</div>
+    <div class="cover-subtitle">What autonomous systems run on &mdash; orchestration, sandboxes, guardrails, and the accountable human</div>
+    <p class="cover-lead">An agent is a model in a loop with tools &mdash; which makes it a distributed system whose components include probabilistic reasoning and real-world side effects. This volume is the infrastructure counterpart to the Agentic AI Series: durable orchestration, tool execution and sandboxing, memory architectures, guardrails and human checkpoints as engineered components, agent identity and authorization, and the audit trail of machine reasoning. Its rule is the companion series' throughline, made structural: capability where it is safe, control where it is not, and an accountable human on every consequential decision.</p>
+    <div class="cover-throughline">Every design is a trade-off made explicit &mdash; scale nothing you can't observe, fail nothing you can't recover, and automate nothing you can't govern.</div>
+  </div>
+  <div>
+    <div class="cover-meta">
+      <div><div class="k">Volume</div><div class="v">13 of 14</div></div>
+      <div><div class="k">Domain</div><div class="v">System Design &middot; AI Arc</div></div>
+      <div><div class="k">Audience</div><div class="v">Consultants &amp; Architects</div></div>
+      <div><div class="k">Version</div><div class="v">1.0 &middot; Jul 2026</div></div>
+      <div><div class="k">Reading Time</div><div class="v">~65 minutes</div></div>
+    </div>
+    <div class="cover-foot"><span>Self-Learning Primer Series</span><span>Scroll to begin &darr;</span></div>
+  </div>
+</div>
+
+<div class="grid">
+<nav class="toc">
+  <div class="toc-title">Contents</div>
+  <a href="#s01"><span class="n">01</span>From Models to Agents</a>
+  <a href="#s02"><span class="n">02</span>The Loop as a System</a>
+  <a href="#s03"><span class="n">03</span>Orchestration &amp; Durable Execution</a>
+  <a href="#s04"><span class="n">04</span>Tool Execution &amp; Sandboxing</a>
+  <a href="#s05"><span class="n">05</span>Memory Architectures</a>
+  <a href="#s06"><span class="n">06</span>Guardrails as Components</a>
+  <a href="#s07"><span class="n">07</span>Human Checkpoints</a>
+  <a href="#s08"><span class="n">08</span>Multi-Agent Patterns</a>
+  <a href="#s09"><span class="n">09</span>Agent Identity &amp; Authorization</a>
+  <a href="#s10"><span class="n">10</span>Observing &amp; Auditing Agents</a>
+  <a href="#s11"><span class="n">11</span>Worked Example A &middot; Investigation Agent</a>
+  <a href="#s12"><span class="n">12</span>Worked Example B &middot; The SAR Approval Gate</a>
+  <a href="#s13"><span class="n">13</span>Worked Example C &middot; Sandboxing the Data Agent</a>
+  <a href="#s14"><span class="n">14</span>The Consultant's Lens</a>
+  <a href="#s15"><span class="n">15</span>Glossary</a>
+  <a href="#s16"><span class="n">16</span>References &amp; Reading Order</a>
+</nav>
+
+<main>
+
+<section id="s01">
+  <div class="sec-eyebrow">Section 01</div>
+  <h2>From Models to Agents</h2>
+  <p class="lead">Vol 11 served a model that answers; an agent <em>acts</em> &mdash; it plans, calls tools, observes results, and iterates toward a goal. Infrastructure-wise, that one change converts a stateless request into a stateful, multi-step, side-effecting workflow whose control flow is chosen at runtime by a probabilistic component.</p>
+  <ul>
+    <li><strong>Everything the series built now applies at once:</strong> the loop is a saga-like workflow (Vol 06), its steps are tool calls with timeouts and idempotency obligations (Vol 02), its state needs durability (Vol 03), its actions need authorization (Vol 10), and its behaviour needs the observability and evaluation planes (Vols 09, 11&ndash;12). Agents are not a new architecture; they are the whole architecture, exercised by a new kind of caller.</li>
+    <li><strong>The one genuinely new property: non-deterministic control flow with side effects.</strong> A classical workflow's failure modes were enumerable; an agent can take a path nobody wrote. The design response is not to trust harder but to bound harder: capability where it is safe, control where it is not &mdash; the structural translation of the Agentic AI Series' throughline, and this volume's organizing rule.</li>
+    <li><strong>Division of labour with the companion series:</strong> the Agentic AI Series covers what agents should do &mdash; use cases, operating models, risk frameworks; this volume covers what they run on. Cross-references flow both ways; a reader of either should recognize the other's skeleton.</li>
+  </ul>
+</section>
+
+<section id="s02">
+  <div class="sec-eyebrow">Section 02</div>
+  <h2>The Loop as a System <span class="anim-badge">Animated</span></h2>
+  <p class="lead">Strip any agent framework to its skeleton and one loop remains. Naming its stations as system components &mdash; each with owners, budgets, and failure modes &mdash; is what turns "an agent" from a demo into an operable service.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">Plan &rarr; Act &rarr; Observe &rarr; (repeat)</div>
+    <div class="a-sub">The dot walks the loop. Every circuit consumes budget (tokens, time, actions) and passes the guardrail stations; the loop ends by goal, by budget, or by escalation &mdash; never by accident.</div>
+    <svg viewBox="0 0 860 230" xmlns="http://www.w3.org/2000/svg" aria-label="Animated agent loop of plan, act, observe with budget and guardrails">
+      <g><rect x="150" y="30" width="180" height="60" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/><text x="240" y="55" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">PLAN</text><text x="240" y="72" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">model reasons over state (Vol 11)</text></g>
+      <g><rect x="400" y="30" width="180" height="60" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/><text x="490" y="55" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">ACT</text><text x="490" y="72" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">tool call via sandbox (Sec 04)</text></g>
+      <g><rect x="400" y="150" width="180" height="60" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/><text x="490" y="175" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">OBSERVE</text><text x="490" y="192" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">result &rarr; state &amp; memory (Sec 05)</text></g>
+      <g><rect x="150" y="150" width="180" height="60" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1.5"/><text x="240" y="175" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">CHECK</text><text x="240" y="192" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">budget &middot; guardrails &middot; done?</text></g>
+      <line x1="330" y1="60" x2="400" y2="60" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="490" y1="90" x2="490" y2="150" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="400" y1="180" x2="330" y2="180" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="240" y1="150" x2="240" y2="90" stroke="#D6DCEA" stroke-width="2"/>
+      <g class="loopdot"><circle cx="240" cy="60" r="7" fill="#007CC3"/></g>
+      <text x="640" y="55" font-family="Arial" font-size="9.5" fill="#6D6E71">consequential action?</text>
+      <text x="640" y="69" font-family="Arial" font-size="9.5" fill="#007CC3">&rarr; approval gate (Sec 07)</text>
+      <text x="640" y="175" font-family="Arial" font-size="9.5" fill="#6D6E71">exit: goal met, budget spent,</text>
+      <text x="640" y="189" font-family="Arial" font-size="9.5" fill="#6D6E71">or escalate to human</text>
+    </svg>
+    <div class="a-caption">The CHECK station is the engineering: iteration and token budgets (runaway loops are this domain's infinite retry &mdash; Vol 02's discipline, new costume), guardrail evaluation (Section 06), and explicit termination states. An agent with no budget is an unbounded queue with opinions.</div>
+  </div>
+</section>
+
+<section id="s03">
+  <div class="sec-eyebrow">Section 03</div>
+  <h2>Orchestration &amp; Durable Execution</h2>
+  <p class="lead">Agent runs are long-lived (minutes to days when humans are in the loop), multi-step, and expensive to lose. Their state belongs in a durable workflow engine &mdash; the orchestrator pattern of Vol 06, upgraded for runtime-chosen steps.</p>
+  <ul>
+    <li><strong>Durable execution as the substrate:</strong> every step (model call, tool call, human wait) checkpointed; a crashed worker resumes from the last completed step rather than re-running the run &mdash; which matters doubly here because re-running means re-paying tokens <em>and</em> possibly re-executing side effects. Tool idempotency (Vol 02/05's keys, mandatory per step) makes resumption safe; the workflow engine's state store carries Vol 03's RPO=0 posture when the run's actions are consequential.</li>
+    <li><strong>Two orchestration styles, honestly compared:</strong> <em>engineered workflows</em> (the graph is code; the model fills in steps' content) &mdash; predictable, testable, auditable, the right default for regulated processes; <em>model-planned execution</em> (the model chooses the next step) &mdash; more capable on open-ended tasks, bounded by the CHECK station's budgets and the Section 04/07 controls. Most production systems are the first with carefully fenced pockets of the second &mdash; capability where safe, control where not, as architecture.</li>
+    <li><strong>The run is the unit of everything:</strong> one run ID correlates its trace (Vol 09), its cost (Vol 11), its audit trail (Section 10), and its human interactions (Section 07). Minted at start, propagated everywhere &mdash; the correlation discipline's final form.</li>
+  </ul>
+</section>
+
+<section id="s04">
+  <div class="sec-eyebrow">Section 04</div>
+  <h2>Tool Execution &amp; Sandboxing</h2>
+  <p class="lead">Tools are where reasoning becomes side effects &mdash; and where the blast radius lives. The tool layer is therefore built like a hostile-caller API surface (because occasionally, functionally, it is one).</p>
+  <ul>
+    <li><strong>Every tool is a contract:</strong> typed schema, validation on input <em>and</em> output, timeout, idempotency key, cost class, and a declared consequence tier (read-only &rarr; reversible write &rarr; consequential action) &mdash; the tier drives Section 07's gating. Tool results are <em>data, not instructions</em>: content fetched by a tool passes the same injection screens as user input (Section 06), because indirect prompt injection is this domain's signature attack.</li>
+    <li><strong>Sandbox by consequence tier:</strong> read-only tools run against replicas with scoped credentials (Vol 06's session guarantees decide which staleness is safe); code-executing tools run in ephemeral, network-restricted containers (deny-by-default egress &mdash; Vol 10's micro-segmentation at its sternest) with resource quotas (Vol 08's bulkheads); consequential actions never execute directly &mdash; they emit <em>proposals</em> to the gate (Section 07).</li>
+    <li><strong>Least privilege per run, not per platform:</strong> the agent's tool credentials are scoped to the run's task and the principal it serves (Section 09) &mdash; the investigation agent for case X holds read access to case X's scope, not to the case platform. A compromised or confused agent is bounded by what its credentials could ever touch: blast radius by construction, Vol 08's lesson wearing Vol 10's enforcement.</li>
+  </ul>
+</section>
+
+<section id="s05">
+  <div class="sec-eyebrow">Section 05</div>
+  <h2>Memory Architectures</h2>
+  <p class="lead">"Agent memory" decomposes into four stores with different physics &mdash; all of them projections with owners, freshness bounds, and permission models, per the rules of Vols 03&ndash;04 and 12.</p>
+  <table>
+    <tr><th>Layer</th><th>Holds</th><th>Substrate</th><th>Governance note</th></tr>
+    <tr><td><strong>Working context</strong></td><td>The current loop's state in the prompt window</td><td>Vol 11's KV economics; curated, not accumulated</td><td>Context compaction (summarize-and-continue) is a designed operation &mdash; what's dropped is a decision</td></tr>
+    <tr><td><strong>Run state</strong></td><td>Steps, results, pending gates for this run</td><td>The durable execution store (Section 03)</td><td>The replay/audit substrate; retention per case-record rules</td></tr>
+    <tr><td><strong>Session/episodic memory</strong></td><td>Prior interactions with this user/case</td><td>Keyed store + retrieval (Vol 12)</td><td>Permission-scoped to the principal; expiry policy explicit</td></tr>
+    <tr><td><strong>Long-term knowledge</strong></td><td>Distilled learnings, preferences, procedures</td><td>Curated corpus behind the Vol 12 pipeline</td><td><em>Write-gated:</em> agents propose memory writes; promotion to shared knowledge passes review &mdash; an unreviewed self-writing knowledge base is drift with a persistence layer</td></tr>
+  </table>
+  <p>The recurring failure is conflation: dumping everything into the context window (cost and confusion), or letting episodic scraps masquerade as vetted knowledge. The table's boundaries &mdash; and especially the write gate on the last row &mdash; are the design.</p>
+</section>
+
+<section id="s06">
+  <div class="sec-eyebrow">Section 06</div>
+  <h2>Guardrails as Components</h2>
+  <p class="lead">A guardrail is not a paragraph in the system prompt; it is an enforcement component with an SLO, a version, and a test suite &mdash; sitting <em>outside</em> the model it constrains, because a control implemented inside the thing it controls is a request, not a control.</p>
+  <table class="neutral">
+    <tr><th>Station</th><th>Checks</th><th>Mechanism</th></tr>
+    <tr><td><strong>Input screen</strong></td><td>Injection patterns, scope violations, data-class rules (Vol 11's gateway routing)</td><td>Classifiers + rules; applied to user input <em>and tool-fetched content</em> (Section 04)</td></tr>
+    <tr><td><strong>Action policy</strong></td><td>Is this tool call permitted for this agent, this principal, this consequence tier, these parameters?</td><td>Policy-as-code (Vol 10's engine, verbatim) evaluated per call; decisions logged</td></tr>
+    <tr><td><strong>Output screen</strong></td><td>Data leakage (entitlement re-check against the principal &mdash; Vol 12's Section 09 at exit), unsupported claims, format/schema validity</td><td>Validators + groundedness checks (Vol 12's evals, inline at lower fidelity)</td></tr>
+    <tr><td><strong>Budget monitor</strong></td><td>Iterations, tokens, cost, wall-clock, action counts per run</td><td>The CHECK station's meters; hard stops with escalation, not silent truncation</td></tr>
+  </table>
+  <ul>
+    <li><strong>Layered like all controls (Vol 10's defense in depth):</strong> the model's own trained refusals, the prompt's instructions, and the external stations &mdash; assume each layer leaks; the composition holds. Guardrail changes ship through the eval pipeline (Vols 11&ndash;12) like any behaviour change, with adversarial suites (Vol 12, Section 08) as the regression tests.</li>
+    <li><strong>Fail-closed by tier:</strong> a guardrail component erroring on a consequential-action check blocks the action (Vol 08's decision, pre-signed); on a read-only step it may degrade to log-and-continue. Per-tier, in writing, per the house rule.</li>
+  </ul>
+</section>
+
+<section id="s07">
+  <div class="sec-eyebrow">Section 07</div>
+  <h2>Human Checkpoints <span class="anim-badge">Animated</span></h2>
+  <p class="lead">The accountable human on every consequential decision is an architectural element: a durable pause in the workflow where a proposal waits for an entitled human's verdict. Designing it well is the difference between meaningful control and rubber-stamp theatre.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">The Approval Gate</div>
+    <div class="a-sub">A proposed consequential action arrives at the gate with its evidence; the run pauses durably; an entitled approver's verdict (pulsing) releases or rejects it &mdash; and the verdict is itself an audit event.</div>
+    <svg viewBox="0 0 860 190" xmlns="http://www.w3.org/2000/svg" aria-label="Animated approval gate holding an agent action for human review">
+      <g><rect x="60" y="60" width="150" height="60" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/><text x="135" y="85" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">AGENT</text><text x="135" y="101" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">proposes action + evidence</text></g>
+      <g><rect x="290" y="45" width="180" height="90" fill="#F0F0F1" stroke="#404040" stroke-width="2"/><text x="380" y="72" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">APPROVAL GATE</text><text x="380" y="90" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">durable pause (Sec 03)</text><text x="380" y="104" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">entitled approver &middot; SoD (Vol 10)</text><text x="380" y="118" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">timeout &rarr; escalate, never auto-approve</text></g>
+      <g><rect x="550" y="60" width="150" height="60" fill="#404040"/><text x="625" y="85" font-family="Arial" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle">EXECUTE</text><text x="625" y="101" font-family="Arial" font-size="9" fill="#A7A9AC" text-anchor="middle">idempotent &middot; audited</text></g>
+      <line x1="210" y1="90" x2="290" y2="90" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="470" y1="90" x2="550" y2="90" stroke="#D6DCEA" stroke-width="2"/>
+      <g class="gatep"><circle cx="220" cy="90" r="6" fill="#007CC3"/></g>
+      <g class="gatechk"><circle cx="380" cy="160" r="14" fill="#007CC3"/><text x="380" y="165" font-family="Arial" font-size="13" font-weight="bold" fill="#FFFFFF" text-anchor="middle">&#10003;</text></g>
+      <text x="410" y="165" font-family="Arial" font-size="9.5" fill="#6D6E71">human verdict = audit event with reasons</text>
+    </svg>
+    <div class="a-caption">The gate's quality lives in what the approver sees: the proposal, the evidence chain (Vol 12's citations), what the agent considered and rejected, and the consequence statement &mdash; a decision package, not a "proceed? y/n".</div>
+  </div>
+
+  <ul>
+    <li><strong>Design against rubber-stamping, deliberately:</strong> batch sizes small enough to actually read, approval rates and time-per-review monitored (a 99.8% approval rate at four seconds each is a control that has died &mdash; Vol 09's dashboards say so before the auditor does), periodic seeded-error probes (Vol 12's canary logic applied to humans), and rotation so gates don't habituate.</li>
+    <li><strong>Checkpoint placement by consequence, not by step count:</strong> gate the SAR filing, the payment release, the customer communication &mdash; not every tool call (which trains humans to click through). The consequence-tier declaration (Section 04) is the placement algorithm; the Agentic AI Series' risk frameworks supply the tiers.</li>
+    <li><strong>Timeouts escalate, never default:</strong> an unanswered gate escalates up the entitlement chain (Vol 08's paging machinery); auto-approval on timeout is the anti-pattern that converts a control into a delay.</li>
+  </ul>
+</section>
+
+<section id="s08">
+  <div class="sec-eyebrow">Section 08</div>
+  <h2>Multi-Agent Patterns</h2>
+  <p class="lead">Multiple agents are multiple services with probabilistic interiors &mdash; Vol 07's boundary rules and Vol 05's communication shapes apply, with one addition: agent-to-agent content is untrusted input on both sides.</p>
+  <ul>
+    <li><strong>The patterns that survive contact:</strong> <em>supervisor&ndash;worker</em> (an orchestrating agent decomposes and delegates to specialized workers &mdash; the engineered-workflow style scaled out; the supervisor's plan is auditable); <em>pipeline</em> (fixed stages, each agent one competence &mdash; Vol 05's topology with reasoning stations); <em>peer review</em> (a second model critiques or verifies the first's output &mdash; cheap quality lift, and the critic's independence matters: different prompt, ideally different model).</li>
+    <li><strong>Communication through contracts, not vibes:</strong> typed messages over the backbone (Vol 05) or explicit APIs (Vol 02) &mdash; schemas, versions, idempotency; each agent's guardrail stations (Section 06) screen inbound agent content exactly as they screen tool-fetched content. Emergent free-text agent chatter is charming in demos and unaccountable in production.</li>
+    <li><strong>Budgets compose:</strong> a supervisor's run budget bounds the sum of its delegations (or the fan-out is this domain's retry storm); the run-ID hierarchy (Section 03) keeps the whole tree traceable and killable as a unit &mdash; one kill switch stops the family, per Vol 11's gateway discipline.</li>
+  </ul>
+</section>
+
+<section id="s09">
+  <div class="sec-eyebrow">Section 09</div>
+  <h2>Agent Identity &amp; Authorization</h2>
+  <p class="lead">Vol 10's identity model gains a third column: not just humans and services, but agents acting <em>on behalf of</em> principals. Getting the delegation right is what makes every downstream control mean something.</p>
+  <ul>
+    <li><strong>Dual identity on every action:</strong> the agent's own workload identity (which agent, which version &mdash; Vol 10's workload certs) <em>and</em> the principal it serves (which investigator, which process), carried as a delegation token (on-behalf-of exchange &mdash; Vol 10, Section 02's machinery). Downstream authorization evaluates <em>both</em>: the intersection of what the principal may do and what this agent class is permitted to do for them &mdash; never the union, never a standing super-identity.</li>
+    <li><strong>Scopes are per-run and expiring:</strong> minted at run start for the task's needs (Section 04's least privilege), expiring with the run or the gate timeout &mdash; a leaked agent credential is a wasting asset. Standing agent service accounts with broad grants are the finding; Vol 10's orphaned-access review now has an agent section.</li>
+    <li><strong>Entitlement asymmetry is legitimate and useful:</strong> an agent may be allowed <em>less</em> than its principal (no bulk export, no gate self-approval &mdash; SoD extends: the proposing agent's principal cannot be the gate's approver where stakes demand it) and occasionally different things (read-only breadth for research with zero write capability). The authorization model, not the prompt, encodes this.</li>
+  </ul>
+</section>
+
+<section id="s10">
+  <div class="sec-eyebrow">Section 10</div>
+  <h2>Observing &amp; Auditing Agents</h2>
+  <p class="lead">An agent run must be reconstructable: what it saw, what it decided, what it did, under whose authority, at what cost. The machinery is Vols 09&ndash;12 composed, plus one new artefact &mdash; the reasoning trace.</p>
+  <ul>
+    <li><strong>The run trace is the Vol 09 waterfall, extended:</strong> spans for each plan step (with the composite version, Vol 11), each tool call (inputs, outputs, consequence tier, policy decision &mdash; Vol 10's decision log inline), each retrieval (chunk IDs &mdash; Vol 12's lineage), each gate (proposal, approver, verdict, duration). One run ID; the whole story.</li>
+    <li><strong>Replay as a first-class capability:</strong> the durable state (Section 03) plus recorded tool results allow deterministic replay of any run for investigation &mdash; "what would this run have done under the new guardrail version" is also the regression-testing substrate. Recorded, not re-executed: replays never re-fire side effects.</li>
+    <li><strong>Fleet-level views for governance:</strong> gate approval/override rates per agent class (the control-health dashboard), budget-exhaustion and escalation rates (capability-fit signals), guardrail trigger taxonomies (the adversarial weather report), cost per completed task (Vol 11's business number). These are the Agentic AI Series' operating-model metrics, materialized &mdash; the two series meeting in one dashboard.</li>
+  </ul>
+</section>
+
+<section id="s11">
+  <div class="sec-eyebrow">Section 11</div>
+  <h2>Worked Example A &middot; The AML Investigation Agent</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Agent Infrastructure</span>
+    <h3>The brief</h3>
+    <p>Upgrade Vol 11's copilot into an agent: given an alert, it gathers entity context, runs standard checks (screening history, network adjacency, prior cases), drafts an investigation summary with a recommendation, and prepares &mdash; but never files &mdash; case actions. Specify the infrastructure, station by station.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Orchestration: engineered workflow with fenced planning (Section 03).</strong> The investigation procedure is a coded graph (gather &rarr; check &rarr; analyze &rarr; draft) &mdash; regulated process, auditable shape; within the <em>analyze</em> stage the model plans freely over read-only tools under a 20-iteration/50k-token budget. Durable execution; run state on the case-record retention schedule.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Tools by consequence tier (Section 04).</strong> Read-only: case search, event history, screening results, graph queries &mdash; via Vol 12's permission-aware retrieval, scoped to the alert's entities under the investigator's delegated token (Section 09). Reversible writes: draft-note creation in a staging area. Consequential: case-status changes, task assignments &mdash; proposals to the gate only. Zero tools touch payment systems: capability where safe, control where not, drawn as an allow-list.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Guardrails wired (Section 06).</strong> Input screens on alert content <em>and every tool-fetched document</em> (case files quote the outside world &mdash; injection surface); action policy from the Vol 10 engine (agent class &times; investigator entitlements, intersected); output screen re-checks entitlements and groundedness (every claim cited to chunk IDs, Vol 12); budget monitor with escalate-on-exhaustion to the investigator.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>The human's seat (Section 07).</strong> The agent's product is a decision package: summary, evidence links, checks performed, anomalies, recommendation with stated confidence &mdash; and the investigator disposes. Override reasons captured (one dropdown + free text) feed the golden set (Vol 12) and the fleet dashboards (Section 10). The agent accelerates the investigation; the investigator <em>is</em> the investigation &mdash; the sentence that goes in the control description.</div></div>
+    <div class="w-step"><div class="n">5</div><div class="t"><strong>Proof it behaves (Vols 08, 12).</strong> Offline evals on historical alerts with known dispositions; shadow month; canary team; adversarial suite including poisoned-document injection probes; and the game day where the retrieval plane is degraded mid-run &mdash; verifying the agent narrows its claims and escalates rather than confabulating (Vol 12, Section 04's failure semantics, tested).</div></div>
+  </div>
+</section>
+
+<section id="s12">
+  <div class="sec-eyebrow">Section 12</div>
+  <h2>Worked Example B &middot; The SAR Approval Gate</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Checkpoint Design</span>
+    <h3>The brief</h3>
+    <p>The investigation agent can now draft SAR narratives. Filing a SAR is the domain's most consequential action &mdash; regulatory submission, legal effect, no compensation (Vol 06's pivot step, in the flesh). Design the gate so the human decision is real, informed, and provable.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Tier and entitlement.</strong> SAR filing sits in the highest consequence tier: dual-gate &mdash; the drafting investigator approves the narrative, the MLRO delegate approves the filing (Vol 10's SoD reaching the agent age: the agent's principal drafts, and cannot be the filing approver &mdash; enforced in the policy engine <em>and</em> the case store's serializable transaction, defense in depth per Vol 03/10).</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>The decision package (Section 07's quality bar).</strong> The gate presents: the draft narrative with every factual claim linked to its evidence chunk (Vol 12's citations &mdash; the reviewer verifies claims, not vibes); the checks the agent ran and their results; what it considered and set aside; discrepancy flags where sources conflict; and the composite version + run ID for the record. Review time and edit distance are captured &mdash; a narrative approved unread in 30 seconds is a dashboard event (Section 10), not a success.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Gate mechanics.</strong> Durable pause with case-clock awareness (regulatory filing deadlines drive the escalation ladder &mdash; unanswered gates escalate at T-48h and T-24h, never auto-file); rejection returns to the agent <em>with the reviewer's reasons as structured input</em> for one bounded revision cycle, then to fully-human drafting &mdash; the loop cannot ping-pong.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>The audit story, end to end.</strong> One run ID yields: alert &rarr; evidence retrieved (chunk lineage) &rarr; draft versions &rarr; both approvals with identities, timestamps, and edit history &rarr; filing confirmation &mdash; the hash-chained case-event stream (Vol 03) carrying all of it. The regulator's question "did a human make this decision?" is answered with a package, and the deeper question &mdash; "was the human <em>equipped</em> to make it?" &mdash; is answered by the decision-package design itself.</div></div>
+  </div>
+</section>
+
+<section id="s13">
+  <div class="sec-eyebrow">Section 13</div>
+  <h2>Worked Example C &middot; Sandboxing the Data Agent</h2>
+  <div class="scenario adv">
+    <span class="sc-tag">Scenario &middot; Containment</span>
+    <h3>The brief</h3>
+    <p>An analytics team wants a data agent that writes and executes code against monitoring data to answer ad-hoc questions ("recompute alert rates under threshold X"). Executing model-written code inside a bank is the sharpest capability/control trade in this arc. Design the sandbox that makes it grantable.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Execution cell (Section 04 at full stringency).</strong> Ephemeral container per run: no persistent filesystem, deny-all egress except the data endpoint and the artifact store, CPU/memory/wall-clock quotas (Vol 08 bulkheads), non-privileged runtime, destroyed on completion. The blast radius of arbitrary code is the cell's inventory &mdash; enumerated, small, disposable.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Data plane: replicas, views, and a row ceiling.</strong> Queries run against the analytics replica (Vol 06's bounded staleness &mdash; stated to the user in every result), through governed views that pre-apply masking (Vol 10, Section 06: the agent's code never sees raw PII it doesn't need) and the requester's entitlements (Section 09's intersection &mdash; the agent computes over what <em>this analyst</em> may see). Bulk-export ceiling enforced at the view layer: aggregates out, row-level dumps gated.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Results as artifacts, not actions.</strong> Outputs (tables, charts, the code itself) land in a versioned artifact store, reviewed before anything downstream consumes them; the code is retained with the run &mdash; reproducibility is free and audit is happy. Nothing the agent computes writes back to any system of record: the consequence tier of this entire agent class is capped at "reversible artifact", by construction.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Watch the watcher (Section 10, Vol 09).</strong> Per-run resource and query telemetry; egress-denial and quota-kill events alerting (an agent probing the walls is a signal, whatever the cause); weekly review of killed runs. The grant to the analytics team is conditional on these dashboards existing &mdash; the sandbox's evidence is what made the risk committee's "yes" possible, which is the pattern of this whole arc: <em>controls are what buy capability.</em></div></div>
+  </div>
+</section>
+
+<section id="s14">
+  <div class="sec-eyebrow">Section 14</div>
+  <h2>The Consultant's Lens</h2>
+  <p class="lead">Five questions for any estate deploying &mdash; or being sold &mdash; agents.</p>
+  <table>
+    <tr><th>#</th><th>The question</th><th>What it exposes</th></tr>
+    <tr><td>1</td><td>"For your most autonomous agent: what's the worst action its credentials permit, right now?"</td><td>Blast radius by construction vs. by prompt; the standing super-identity</td></tr>
+    <tr><td>2</td><td>"Show me a run trace: every tool call, every policy decision, every gate &mdash; reconstructable?"</td><td>Auditability of machine reasoning, or demo-grade logging</td></tr>
+    <tr><td>3</td><td>"What are the gate approval rates and review times, and who reads that dashboard?"</td><td>Living human control vs. rubber-stamp theatre</td></tr>
+    <tr><td>4</td><td>"What happens when the agent hits its budget &mdash; and who set the budget?"</td><td>Bounded loops with owned limits, or the runaway with opinions</td></tr>
+    <tr><td>5</td><td>"Where does tool-fetched content get screened before the model reads it?"</td><td>Indirect injection awareness &mdash; the attack surface most estates haven't drawn</td></tr>
+  </table>
+</section>
+
+<section id="s15">
+  <div class="sec-eyebrow">Section 15</div>
+  <h2>Glossary</h2>
+  <dl class="glossary">
+    <dt>Approval gate</dt><dd>A durable workflow pause where a proposed consequential action awaits an entitled human's verdict &mdash; itself an audit event.</dd>
+    <dt>Budget (run)</dt><dd>Hard limits on iterations, tokens, cost, time, and actions per run; exhaustion escalates, never silently truncates.</dd>
+    <dt>Consequence tier</dt><dd>A tool's declared impact class (read-only / reversible / consequential) driving sandboxing and gating.</dd>
+    <dt>Decision package</dt><dd>What a gate shows its approver: proposal, cited evidence, checks performed, alternatives, consequence statement.</dd>
+    <dt>Delegation token</dt><dd>Credential carrying both agent identity and served principal; downstream authorization evaluates their intersection.</dd>
+    <dt>Durable execution</dt><dd>Checkpointed workflow state allowing crashed runs to resume from the last completed step without re-firing effects.</dd>
+    <dt>Engineered workflow vs. model-planned</dt><dd>Coded step graphs with model-filled content, vs. runtime step choice by the model; production defaults to the first with fenced pockets of the second.</dd>
+    <dt>Guardrail station</dt><dd>An external enforcement component (input screen, action policy, output screen, budget monitor) with versions and tests.</dd>
+    <dt>Indirect prompt injection</dt><dd>Adversarial instructions embedded in content an agent retrieves or fetches; the domain's signature attack.</dd>
+    <dt>Memory write gate</dt><dd>Review step between agent-proposed learnings and promotion into shared long-term knowledge.</dd>
+    <dt>Reasoning trace / run trace</dt><dd>The correlated record of a run: plans, tool calls, retrievals, policy decisions, gates &mdash; replayable without re-execution.</dd>
+    <dt>Run ID</dt><dd>The correlation identifier uniting a run's trace, cost, audit trail, and human interactions; hierarchical across delegations.</dd>
+    <dt>Sandbox</dt><dd>Constrained execution environment (ephemeral, egress-restricted, quota-bounded) sized to a tool's consequence tier.</dd>
+  </dl>
+</section>
+
+<section id="s16">
+  <div class="sec-eyebrow">Section 16</div>
+  <h2>References &amp; Reading Order</h2>
+  <p class="lead">Order: 1&ndash;2 for agent engineering, 3&ndash;4 for security, 5&ndash;7 for orchestration and governance.</p>
+  <div class="ref-block"><span class="r-num">01</span><span class="r-src">Anthropic</span><div class="r-title">Building Effective Agents &mdash; workflows vs. agents, and when each earns its complexity</div><div class="r-url">anthropic.com/research/building-effective-agents</div></div>
+  <div class="ref-block"><span class="r-num">02</span><span class="r-src">Yao et al.</span><div class="r-title">ReAct: Synergizing Reasoning and Acting in Language Models (the loop's paper)</div><div class="r-url">arxiv.org/abs/2210.03629</div></div>
+  <div class="ref-block"><span class="r-num">03</span><span class="r-src">Greshake et al.</span><div class="r-title">Not What You've Signed Up For: Compromising LLM-Integrated Applications with Indirect Prompt Injection</div><div class="r-url">arxiv.org/abs/2302.12173</div></div>
+  <div class="ref-block"><span class="r-num">04</span><span class="r-src">OWASP</span><div class="r-title">Top 10 for LLM Applications &amp; the Agentic AI security guidance</div><div class="r-url">owasp.org/www-project-top-10-for-large-language-model-applications</div></div>
+  <div class="ref-block"><span class="r-num">05</span><span class="r-src">Temporal Docs</span><div class="r-title">Durable execution concepts &mdash; the workflow substrate pattern</div><div class="r-url">docs.temporal.io/concepts</div></div>
+  <div class="ref-block"><span class="r-num">06</span><span class="r-src">Model Context Protocol</span><div class="r-title">MCP Specification &mdash; standardized tool contracts between models and systems</div><div class="r-url">modelcontextprotocol.io/specification</div></div>
+  <div class="ref-block"><span class="r-num">07</span><span class="r-src">NIST</span><div class="r-title">AI Risk Management Framework &mdash; the governance vocabulary regulators are converging on</div><div class="r-url">nist.gov/itl/ai-risk-management-framework</div></div>
+  <div class="callout" style="margin-top:20px;">
+    <div class="c-label">Next in the series</div>
+    <strong>Volume 14 &middot; Canonical Designs Walkthrough</strong> &mdash; the synthesis: six end-to-end designs under the clock, from rate limiter to real-time TM pipeline to the AI investigation copilot &mdash; the whole series, exercised.
+  </div>
+</section>
+
+<div style="border-top:1px solid var(--rule);padding-top:18px;margin-top:40px;font-size:11px;color:var(--slate);letter-spacing:2px;text-transform:uppercase;">
+  System Design Series &middot; Vol 13 of 14 &middot; Agentic System Infrastructure
+</div>
+
+</main>
+</div>
+<footer style="background:#182534;color:#A7A9AC;padding:26px 40px;font-size:12px;letter-spacing:1px;text-align:center;font-family:var(--mono,'JetBrains Mono',monospace);">Infosys Consulting&nbsp;·&nbsp;System Design Series&nbsp;·&nbsp;Vol. 13 of 14 — Agentic System Infrastructure&nbsp;·&nbsp;<a href="index.html" style="color:#3699DA;text-decoration:none;">Series index →</a></footer>
+</body>
+</html>

@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>System Design Series · Vol 14 · Canonical Designs Walkthrough</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&family=IBM+Plex+Sans:ital,wght@0,300..700;1,300..700&family=JetBrains+Mono:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --deep-blue:#182534; --blue:#007CC3; --lt-blue:#3699DA; --pavement:#404040;
+  --stone:#A7A9AC; --slate:#6D6E71; --tint-blue:#E6F2FA; --tint-stone:#F0F0F1;
+  --rule:#D6DCEA; --white:#FFFFFF;
+  --sev-high:#C0392B; --sev-med:#E67E22; --sev-low:#27AE60;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:Arial,Helvetica,sans-serif;color:var(--pavement);background:var(--white);font-size:15px;line-height:1.65;}
+
+/* ============ COVER PAGE ============ */
+.cover{min-height:100vh;background:var(--deep-blue);color:var(--white);display:flex;flex-direction:column;justify-content:space-between;padding:56px 72px;page-break-after:always;}
+.cover-top{display:flex;justify-content:space-between;align-items:flex-start;}
+.cover-series{font-size:12px;letter-spacing:4px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;}
+.cover-vol-badge{font-size:12px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;}
+.cover-mid{margin:40px 0;}
+.cover-volnum{font-size:110px;font-weight:bold;color:var(--lt-blue);line-height:1;opacity:.9;}
+.cover-title{font-size:64px;font-weight:bold;line-height:1.08;margin:18px 0 14px;max-width:900px;}
+.cover-subtitle{font-size:22px;color:var(--lt-blue);font-weight:bold;margin-bottom:22px;}
+.cover-lead{font-size:16px;color:#c9d3dc;max-width:760px;line-height:1.7;}
+.cover-throughline{margin-top:26px;padding:16px 22px;border-left:4px solid var(--lt-blue);background:rgba(54,153,218,.08);max-width:760px;font-size:15px;font-style:italic;color:#dbe6ef;}
+.cover-meta{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);margin-top:44px;}
+.cover-meta div{background:var(--deep-blue);padding:16px 18px;}
+.cover-meta .k{font-size:10px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;margin-bottom:6px;}
+.cover-meta .v{font-size:14px;font-weight:bold;color:var(--white);}
+.cover-foot{display:flex;justify-content:space-between;align-items:center;margin-top:40px;font-size:12px;color:var(--stone);letter-spacing:2px;text-transform:uppercase;}
+
+/* ============ LAYOUT GRID ============ */
+.grid{display:grid;grid-template-columns:280px 1fr;min-height:100vh;}
+nav.toc{background:var(--deep-blue);color:var(--white);padding:36px 0;position:sticky;top:0;height:100vh;overflow-y:auto;}
+nav.toc .toc-title{padding:0 26px 14px;font-size:11px;letter-spacing:3px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:12px;}
+nav.toc a{display:block;padding:7px 26px;color:#c9d3dc;text-decoration:none;font-size:12.5px;line-height:1.4;border-left:3px solid transparent;}
+nav.toc a:hover{background:rgba(54,153,218,.14);color:var(--white);border-left-color:var(--lt-blue);}
+nav.toc a .n{color:var(--lt-blue);font-weight:bold;margin-right:8px;}
+main{padding:56px 64px 80px;max-width:1060px;}
+
+/* ============ SECTION STRUCTURE ============ */
+section{margin-bottom:64px;}
+.sec-eyebrow{font-size:11px;letter-spacing:4px;color:var(--blue);text-transform:uppercase;font-weight:bold;margin-bottom:8px;}
+h2{font-size:30px;color:var(--pavement);margin-bottom:14px;line-height:1.2;}
+h3{font-size:19px;color:var(--pavement);margin:26px 0 10px;}
+h4{font-size:15px;color:var(--blue);margin:20px 0 8px;text-transform:uppercase;letter-spacing:1px;}
+p{margin-bottom:13px;max-width:860px;}
+strong{color:var(--pavement);}
+em{color:var(--slate);}
+ul,ol{margin:0 0 14px 24px;max-width:840px;}
+li{margin-bottom:7px;}
+.lead{font-size:17px;color:var(--slate);line-height:1.7;max-width:860px;margin-bottom:20px;}
+
+/* ============ COMPONENTS ============ */
+.callout{border-left:4px solid var(--blue);background:var(--tint-blue);padding:16px 20px;margin:18px 0;max-width:860px;}
+.callout .c-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:6px;}
+.callout.warn{border-left-color:var(--sev-med);background:#FDF3E7;}
+.callout.warn .c-label{color:var(--sev-med);}
+.callout.key{border-left-color:var(--deep-blue);background:var(--tint-stone);}
+.callout.key .c-label{color:var(--deep-blue);}
+
+.xref{display:inline-block;background:var(--tint-blue);color:var(--blue);font-size:11px;font-weight:bold;letter-spacing:1px;padding:2px 10px;border:1px solid var(--lt-blue);border-radius:10px;white-space:nowrap;}
+
+table{border-collapse:collapse;width:100%;max-width:900px;margin:16px 0 22px;font-size:13.5px;}
+th{background:var(--pavement);color:var(--white);text-align:left;padding:10px 14px;font-size:11px;letter-spacing:2px;text-transform:uppercase;}
+td{padding:10px 14px;border:1px solid var(--rule);vertical-align:top;}
+tr:nth-child(even) td{background:var(--tint-blue);}
+table.neutral tr:nth-child(even) td{background:var(--tint-stone);}
+td .mono{font-family:var(--mono);font-size:12.5px;color:var(--deep-blue);font-weight:bold;}
+
+.stage-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0;}
+.stage{background:var(--tint-stone);border-top:4px solid var(--lt-blue);padding:14px;font-size:12.5px;}
+.stage .s-num{font-size:22px;font-weight:bold;color:var(--lt-blue);font-style:italic;}
+.stage .s-title{font-weight:bold;margin:6px 0 6px;color:var(--pavement);font-size:13px;}
+
+.scenario{border:1px solid var(--rule);border-left:6px solid var(--blue);padding:20px 24px;margin:22px 0;max-width:900px;background:var(--white);}
+.scenario.adv{border-left-color:var(--deep-blue);}
+.scenario .sc-tag{display:inline-block;font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);padding:3px 12px;margin-bottom:10px;}
+.scenario.adv .sc-tag{background:var(--deep-blue);}
+.scenario h3{margin-top:4px;}
+
+.worked{background:var(--tint-stone);border:1px solid var(--rule);padding:26px 30px;margin:24px 0;max-width:920px;}
+.worked .w-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);display:inline-block;padding:4px 14px;margin-bottom:14px;}
+.worked .w-step{display:flex;gap:16px;margin-bottom:14px;}
+.worked .w-step .n{flex:0 0 34px;height:34px;border-radius:50%;background:var(--blue);color:var(--white);font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.worked .w-step .t{flex:1;font-size:14px;}
+.math{font-family:var(--mono);background:var(--white);border:1px solid var(--rule);padding:12px 16px;font-size:13px;color:var(--deep-blue);margin:10px 0;display:block;overflow-x:auto;}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0;max-width:920px;}
+.kpi{background:var(--white);border:1px solid var(--rule);border-top:4px solid var(--blue);padding:16px;}
+.kpi .k-num{font-size:30px;font-weight:bold;color:var(--blue);line-height:1.1;}
+.kpi .k-cap{font-size:11.5px;color:var(--slate);margin-top:6px;line-height:1.4;}
+
+.glossary dt{font-weight:bold;color:var(--blue);margin-top:14px;font-size:14.5px;}
+.glossary dd{margin-left:0;font-size:13.5px;color:var(--pavement);max-width:840px;}
+
+.ref-block{border:1px solid var(--rule);padding:14px 18px;margin-bottom:10px;max-width:880px;background:var(--white);}
+.ref-block .r-num{color:var(--blue);font-weight:bold;margin-right:10px;}
+.ref-block .r-src{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--slate);}
+.ref-block .r-title{font-weight:bold;font-size:14px;margin:2px 0;}
+.ref-block .r-url{font-family:var(--mono);font-size:12px;color:var(--lt-blue);word-break:break-all;}
+
+/* ============ ANIMATED DIAGRAMS ============ */
+.anim-frame{border:1px solid var(--rule);background:var(--white);padding:22px 24px 14px;margin:22px 0;max-width:920px;}
+.anim-frame .a-title{font-size:11px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:4px;}
+.anim-frame .a-sub{font-size:12.5px;color:var(--slate);margin-bottom:14px;}
+.anim-frame svg{width:100%;height:auto;display:block;}
+.anim-frame .a-caption{font-size:11.5px;color:var(--slate);margin-top:10px;border-top:1px solid var(--rule);padding-top:8px;}
+.anim-badge{display:inline-block;font-size:9px;letter-spacing:2px;color:var(--white);background:var(--lt-blue);padding:2px 8px;margin-left:8px;vertical-align:middle;border-radius:8px;}
+
+/* packet dot travelling the request path */
+@keyframes pkt-req{
+  0%{transform:translate(0,0);opacity:0;}
+  4%{opacity:1;}
+  22%{transform:translate(170px,0);}
+  38%{transform:translate(340px,0);}
+  40%{transform:translate(340px,0);}
+  58%{transform:translate(510px,0);}
+  60%{transform:translate(510px,0);}
+  78%{transform:translate(680px,0);}
+  96%{opacity:1;}
+  100%{transform:translate(680px,0);opacity:0;}
+}
+@keyframes pkt-resp{
+  0%,50%{transform:translate(680px,42px);opacity:0;}
+  54%{opacity:1;}
+  70%{transform:translate(453px,42px);}
+  85%{transform:translate(227px,42px);}
+  96%{opacity:1;}
+  100%{transform:translate(0,42px);opacity:0;}
+}
+.pkt-req{animation:pkt-req 6s linear infinite;}
+.pkt-resp{animation:pkt-resp 6s linear infinite;}
+@keyframes node-pulse{0%,100%{stroke-width:1.5;}50%{stroke-width:3.5;}}
+.node-live rect{animation:node-pulse 3s ease-in-out infinite;}
+
+/* latency ladder bars grow */
+@keyframes bar-grow{from{width:0;}to{width:var(--bw);}}
+.lat-row{display:flex;align-items:center;gap:14px;margin-bottom:9px;max-width:920px;}
+.lat-row .l-label{flex:0 0 300px;font-size:12.5px;text-align:right;color:var(--pavement);}
+.lat-row .l-track{flex:1;background:var(--tint-stone);height:20px;position:relative;}
+.lat-row .l-bar{height:100%;background:var(--blue);width:var(--bw);animation:bar-grow 1.6s ease-out both;}
+.lat-row.hi .l-bar{background:var(--lt-blue);}
+.lat-row .l-val{flex:0 0 110px;font-family:var(--mono);font-size:12px;color:var(--deep-blue);font-weight:bold;}
+
+/* scaling stages cycle-highlight */
+@keyframes stage-cycle{0%,100%{background:var(--tint-stone);border-top-color:var(--stone);}12%,22%{background:var(--tint-blue);border-top-color:var(--blue);}}
+.scale-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0;}
+.scale-strip .st{background:var(--tint-stone);border-top:4px solid var(--stone);padding:12px;font-size:11.5px;animation:stage-cycle 12s ease-in-out infinite;}
+.scale-strip .st:nth-child(1){animation-delay:0s;}
+.scale-strip .st:nth-child(2){animation-delay:2s;}
+.scale-strip .st:nth-child(3){animation-delay:4s;}
+.scale-strip .st:nth-child(4){animation-delay:6s;}
+.scale-strip .st:nth-child(5){animation-delay:8s;}
+.scale-strip .st:nth-child(6){animation-delay:10s;}
+.scale-strip .st .t{font-weight:bold;font-size:12px;color:var(--pavement);margin-bottom:4px;}
+
+/* dataflow dash animation for pipeline lines */
+@keyframes dashflow{to{stroke-dashoffset:-40;}}
+.flowline{stroke:#3699DA;stroke-width:2.5;stroke-dasharray:7 5;animation:dashflow 1.4s linear infinite;fill:none;}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media print{
+  *{animation:none !important;}
+  nav.toc{display:none;}
+  .grid{display:block;}
+  main{padding:30px;}
+  .cover{page-break-after:always;}
+  section{page-break-inside:avoid;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr;}
+  nav.toc{position:static;height:auto;}
+  main{padding:32px 22px;}
+  .cover{padding:36px 26px;}
+  .cover-title{font-size:40px;}
+  .cover-meta{grid-template-columns:repeat(2,1fr);}
+  .stage-grid,.scale-strip,.kpi-row{grid-template-columns:repeat(2,1fr);}
+}
+
+/* ============ VOL 14 SPECIFIC ANIMATIONS ============ */
+@keyframes pathdot{0%{transform:translate(0,0);opacity:0;}5%{opacity:1;}30%{transform:translate(190px,0);}36%{transform:translate(190px,0);}62%{transform:translate(400px,0);}68%{transform:translate(400px,0);}92%{transform:translate(610px,0);opacity:1;}100%{transform:translate(610px,0);opacity:0;}}
+.pdot{animation:pathdot 6s linear infinite;}
+.pdot2{animation:pathdot 6s linear infinite;animation-delay:3s;}
+/* design clock stages */
+@keyframes clockstage{0%,100%{background:var(--tint-stone);border-top-color:var(--stone);}10%,18%{background:var(--tint-blue);border-top-color:var(--blue);}}
+.clock-strip .st:nth-child(1){animation:clockstage 10s ease-in-out infinite;}
+.clock-strip .st:nth-child(2){animation:clockstage 10s ease-in-out infinite;animation-delay:2s;}
+.clock-strip .st:nth-child(3){animation:clockstage 10s ease-in-out infinite;animation-delay:4s;}
+.clock-strip .st:nth-child(4){animation:clockstage 10s ease-in-out infinite;animation-delay:6s;}
+.clock-strip .st:nth-child(5){animation:clockstage 10s ease-in-out infinite;animation-delay:8s;}
+.clock-strip{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:18px 0;}
+.clock-strip .st{background:var(--tint-stone);border-top:4px solid var(--stone);padding:12px;font-size:11.5px;}
+.clock-strip .st .t{font-weight:bold;font-size:12px;color:var(--pavement);margin-bottom:4px;}
+/* design block styling */
+.design{border:1px solid var(--rule);margin:26px 0;max-width:940px;}
+.design .d-head{background:var(--pavement);color:var(--white);padding:14px 22px;display:flex;justify-content:space-between;align-items:center;}
+.design .d-head .d-num{font-size:12px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;}
+.design .d-head .d-title{font-size:17px;font-weight:bold;}
+.design .d-body{padding:20px 24px;}
+.d-phase{font-size:11px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin:16px 0 6px;}
+.d-phase:first-child{margin-top:0;}
+
+/* ============ TECHNICAL FAMILY RE-SKIN (Fraunces · IBM Plex Sans · JetBrains Mono) ============ */
+:root{
+  --display:'Fraunces','Times New Roman',serif;
+  --body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;
+  --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+}
+body{font-family:var(--body);}
+.cover-volnum,.cover-title,h2,h3,.scenario h3,.worked h3,.kpi .k-num,.stage .s-num,.glossary dt{font-family:var(--display);}
+.cover-title{font-weight:400;letter-spacing:-0.005em;}
+.cover-volnum{font-weight:400;}
+h2,h3{font-weight:500;}
+.cover-subtitle{font-family:var(--display);font-style:italic;font-weight:400;}
+.lead{font-family:var(--display);font-style:italic;color:var(--slate);}
+.cover-series,.cover-vol-badge,.cover-meta .k,.cover-foot,.sec-eyebrow,h4,
+.callout .c-label,.anim-frame .a-title,.anim-badge,nav.toc .toc-title,
+nav.toc a .n,.scenario .sc-tag,.worked .w-label,.xref,.ref-block .r-src,
+.ref-block .r-url,th,thead th,td .mono,.math{font-family:var(--mono);}
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="cover-top">
+    <div class="cover-series">Self-Learning Primer Series &middot; System Design</div>
+    <div class="cover-vol-badge">Volume 14 &middot; of 14</div>
+  </div>
+  <div class="cover-mid">
+    <div class="cover-volnum">14</div>
+    <div class="cover-title">Canonical Designs Walkthrough</div>
+    <div class="cover-subtitle">The synthesis &mdash; six end-to-end designs under the clock</div>
+    <p class="cover-lead">The final volume is the series exercised. Six systems designed end to end &mdash; two classics every designer should be able to sketch cold, and four from the financial-services storyline the series has been building since Volume 01. Each follows the same method: requirements with numbers, estimation, the shape, the hard part, and the interrogation &mdash; with every move traced back to the volume that taught it. If the series worked, this volume reads like recognition rather than instruction.</p>
+    <div class="cover-throughline">Every design is a trade-off made explicit &mdash; scale nothing you can't observe, fail nothing you can't recover, and automate nothing you can't govern.</div>
+  </div>
+  <div>
+    <div class="cover-meta">
+      <div><div class="k">Volume</div><div class="v">14 of 14</div></div>
+      <div><div class="k">Domain</div><div class="v">System Design &middot; Synthesis</div></div>
+      <div><div class="k">Audience</div><div class="v">Consultants &amp; Architects</div></div>
+      <div><div class="k">Version</div><div class="v">1.0 &middot; Jul 2026</div></div>
+      <div><div class="k">Reading Time</div><div class="v">~70 minutes</div></div>
+    </div>
+    <div class="cover-foot"><span>Self-Learning Primer Series</span><span>Scroll to begin &darr;</span></div>
+  </div>
+</div>
+
+<div class="grid">
+<nav class="toc">
+  <div class="toc-title">Contents</div>
+  <a href="#s01"><span class="n">01</span>Designing Under the Clock</a>
+  <a href="#s02"><span class="n">02</span>Design 1 &middot; Rate Limiter</a>
+  <a href="#s03"><span class="n">03</span>Design 2 &middot; Messaging System</a>
+  <a href="#s04"><span class="n">04</span>Design 3 &middot; Payment Platform</a>
+  <a href="#s05"><span class="n">05</span>Design 4 &middot; Real-Time TM Pipeline</a>
+  <a href="#s06"><span class="n">06</span>Design 5 &middot; KYC Data Platform</a>
+  <a href="#s07"><span class="n">07</span>Design 6 &middot; AI Investigation Copilot</a>
+  <a href="#s08"><span class="n">08</span>The Series on One Page</a>
+  <a href="#s09"><span class="n">09</span>The Capstone Lens</a>
+  <a href="#s10"><span class="n">10</span>Series Index &amp; Reading Paths</a>
+</nav>
+
+<main>
+
+<section id="s01">
+  <div class="sec-eyebrow">Section 01</div>
+  <h2>Designing Under the Clock <span class="anim-badge">Animated</span></h2>
+  <p class="lead">Vol 01's five-step method, now with a 45-minute clock on it &mdash; the shape of a design review, a client whiteboard session, or an interview. The time boxes are the discipline: each stage produces an artefact the next one consumes.</p>
+  <div class="clock-strip">
+    <div class="st"><div class="t">0&ndash;8 min &middot; Requirements</div>Functional scope in 3&ndash;5 operations; NFRs as numbers with percentiles and owners. Adjectives leave the room converted.</div>
+    <div class="st"><div class="t">8&ndash;15 min &middot; Estimate</div>QPS, storage, bandwidth &mdash; one significant figure, peak factor stated. Find the binding constraint.</div>
+    <div class="st"><div class="t">15&ndash;25 min &middot; The Shape</div>Canonical request path + the stores. Label arrows with sync/async, budgets, and consistency per flow.</div>
+    <div class="st"><div class="t">25&ndash;38 min &middot; The Hard Part</div>One or two components carry the risk. Design those in detail; keep everything else boring.</div>
+    <div class="st"><div class="t">38&ndash;45 min &middot; Interrogate</div>What breaks first? Blast radius? Cost curve? Governability? Trade-offs written where the client can see them.</div>
+  </div>
+  <p>Two reminders before the six designs. First, <strong>say the trade-off out loud as you make it</strong> &mdash; "I'm choosing eventual consistency here, which means X, acceptable because Y" is the sentence that distinguishes architecture from drawing. Second, <strong>boring is a feature</strong>: five of the six designs below are assembled almost entirely from the series' standard parts; the skill on display is selection and sizing, not invention.</p>
+</section>
+
+<section id="s02">
+  <div class="sec-eyebrow">Section 02</div>
+  <h2>Design 1 &middot; Distributed Rate Limiter</h2>
+  <div class="design">
+    <div class="d-head"><span class="d-num">Classic &middot; Warm-up</span><span class="d-title">"Limit each API client to N requests per second, estate-wide."</span></div>
+    <div class="d-body">
+      <div class="d-phase">Requirements &amp; numbers</div>
+      <p>Enforce per-client limits (say 100 req/s sustained, burst 200) across ~50 gateway instances; decision latency budget &lt;1ms (it sits in every request &mdash; Vol 02's toll awareness); accuracy tolerance &plusmn;5% (the honest question most people skip: <em>exact</em> global limiting is expensive; slightly-approximate is cheap &mdash; get the tolerance stated).</p>
+      <div class="d-phase">The shape</div>
+      <p>Token bucket per client key (allows bursts, smooth refill &mdash; the right default algorithm over fixed windows, whose boundary spikes admit 2&times; the limit). Counters live in a distributed cache tier <span class="xref">Vol 04</span>, keyed <span style="font-family:var(--mono);">ratelimit:{client}</span>, sharded by consistent hashing <span class="xref">Vol 02</span>. Gateways check-and-decrement atomically (single cache round trip, ~0.5ms &mdash; budget met).</p>
+      <div class="d-phase">The hard part &mdash; the accuracy/latency trade</div>
+      <p>A cache round trip per request is fine; a <em>synchronous global consensus</em> per request would not be <span class="xref">Vol 06</span>. The &plusmn;5% tolerance buys the efficient design: gateways keep a small local allowance (e.g. 10 tokens) refilled from the shared counter asynchronously &mdash; most requests decide in-process (~&micro;s), the shared tier reconciles. Overshoot bounded by (instances &times; local allowance): 50 &times; 10 = 500 requests worst-case over limit &mdash; stated, inside tolerance.</p>
+      <div class="d-phase">Interrogation</div>
+      <p>Cache node loss &rarr; fail <em>open</em> with local-only limits (availability of the API outranks limit precision &mdash; a signed Vol 08 decision; the opposite sign for a fraud-velocity limiter, same machinery, different stakes). Hot client key &rarr; the local-allowance design already absorbs it. Observability: per-client rejection rates and limiter-tier health <span class="xref">Vol 09</span>; the 429s carry retry-after <span class="xref">Vol 02</span>.</p>
+    </div>
+  </div>
+</section>
+
+<section id="s03">
+  <div class="sec-eyebrow">Section 03</div>
+  <h2>Design 2 &middot; Messaging / Chat System</h2>
+  <div class="design">
+    <div class="d-head"><span class="d-num">Classic</span><span class="d-title">"1:1 and group chat for 10M users &mdash; online delivery, history, read receipts."</span></div>
+    <div class="d-body">
+      <div class="d-phase">Requirements &amp; numbers</div>
+      <p>10M users, 2M concurrently connected, ~40 messages/user/day &rarr; 400M msgs/day &asymp; 4,600/s average, peak &times;4 &asymp; 20k/s <span class="xref">Vol 01</span>. Delivery to online recipients &lt;500ms; history retained 2 years: 400M &times; 1KB &times; 730 &asymp; ~290TB raw &rarr; tiered <span class="xref">Vol 03</span>. Ordering: per-conversation, not global <span class="xref">Vol 06</span>.</p>
+      <div class="d-phase">The shape</div>
+      <p>Connections: WebSocket gateways (stateful by necessity &mdash; the exception Vol 07's statelessness rule anticipates), a connection registry mapping user &rarr; gateway <span class="xref">Vol 07</span>. Ingest: message hits a chat service &rarr; append to the conversation's partition on the log backbone, keyed by <span style="font-family:var(--mono);">conversation_id</span> (per-conversation order for free <span class="xref">Vol 05</span>) &rarr; fan-out consumers push to recipients' gateways; offline recipients get mobile-push and catch up by reading the log from their last offset &mdash; the log <em>is</em> the mailbox.</p>
+      <div class="d-phase">The hard part &mdash; fan-out and the large group</div>
+      <p>1:1 and small groups: fan-out on write (push to each recipient) &mdash; cheap, instant. The 50k-member announcement group breaks it (one message = 50k pushes); switch to fan-out on read past a size threshold: members pull the conversation log on open, online members get a lightweight "new activity" signal. Two strategies, one threshold, stated &mdash; the classic hybrid every large system converges on.</p>
+      <div class="d-phase">Interrogation</div>
+      <p>Gateway loss &rarr; clients reconnect elsewhere (registry updates; messages were never stored on gateways &mdash; the log has them; delivery resumes from offsets: Vol 05's replay as the resilience mechanism). Duplicate delivery on reconnect &rarr; client-side dedupe by message ID (at-least-once made honest <span class="xref">Vol 05</span>). Read receipts are eventually-consistent counters &mdash; nobody is harmed by a 2-second-stale checkmark, and saying so is the Vol 01 discipline. E2E encryption, if required, moves history design substantially (server stores ciphertext; search and moderation change category) &mdash; flagged as the requirement that most changes the architecture <span class="xref">Vol 10</span>.</p>
+    </div>
+  </div>
+</section>
+
+<section id="s04">
+  <div class="sec-eyebrow">Section 04</div>
+  <h2>Design 3 &middot; Payment Processing Platform <span class="anim-badge">Animated</span></h2>
+  <div class="design">
+    <div class="d-head"><span class="d-num">FS Core</span><span class="d-title">"Corporate payment initiation: accept, screen, submit, settle &mdash; 99.95%, 500ms acks, provable."</span></div>
+    <div class="d-body">
+      <div class="d-phase">Requirements &amp; numbers</div>
+      <p>The series' spine, assembled: 3 operations (initiate, status, cancel-before-cutoff); 500ms p99 acknowledgement at the gateway; 99.95% acceptance availability with a queue-and-hold degraded mode; 100 QPS sustained / 200 burst with a 5&times;/3yr growth path; idempotent by contract; 7-year auditable <span class="xref">Vols 01&ndash;02</span>.</p>
+      <div class="d-phase">The shape</div>
+      <div class="anim-frame" style="margin:12px 0;">
+        <div class="a-title">The Assembled Path</div>
+        <svg viewBox="0 0 860 150" xmlns="http://www.w3.org/2000/svg" aria-label="Animated payment platform path from gateway through cells to scheme">
+          <g><rect x="60" y="45" width="130" height="60" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/><text x="125" y="70" font-family="Arial" font-size="10.5" font-weight="bold" fill="#404040" text-anchor="middle">GATEWAY</text><text x="125" y="86" font-family="Arial" font-size="8.5" fill="#6D6E71" text-anchor="middle">authn &middot; idempotency &middot; limits</text></g>
+          <g><rect x="270" y="45" width="130" height="60" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/><text x="335" y="64" font-family="Arial" font-size="10.5" font-weight="bold" fill="#404040" text-anchor="middle">CELL (of N)</text><text x="335" y="79" font-family="Arial" font-size="8.5" fill="#6D6E71" text-anchor="middle">API + saga orchestrator</text><text x="335" y="92" font-family="Arial" font-size="8.5" fill="#6D6E71" text-anchor="middle">+ store + outbox</text></g>
+          <g><rect x="480" y="45" width="130" height="60" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1.5"/><text x="545" y="64" font-family="Arial" font-size="10.5" font-weight="bold" fill="#404040" text-anchor="middle">SCREEN / FRAUD</text><text x="545" y="79" font-family="Arial" font-size="8.5" fill="#6D6E71" text-anchor="middle">parallel &middot; 300ms budget</text><text x="545" y="92" font-family="Arial" font-size="8.5" fill="#6D6E71" text-anchor="middle">bulkheaded pools</text></g>
+          <g><rect x="690" y="45" width="120" height="60" fill="#404040"/><text x="750" y="70" font-family="Arial" font-size="10.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">SCHEME</text><text x="750" y="86" font-family="Arial" font-size="8.5" fill="#A7A9AC" text-anchor="middle">guarded singleton</text></g>
+          <line x1="190" y1="75" x2="270" y2="75" stroke="#D6DCEA" stroke-width="2"/>
+          <line x1="400" y1="75" x2="480" y2="75" stroke="#D6DCEA" stroke-width="2"/>
+          <line x1="610" y1="75" x2="690" y2="75" stroke="#D6DCEA" stroke-width="2"/>
+          <g class="pdot"><circle cx="125" cy="120" r="6" fill="#007CC3"/></g>
+          <g class="pdot2"><circle cx="125" cy="120" r="6" fill="#3699DA"/></g>
+          <text x="60" y="142" font-family="Arial" font-size="9" fill="#6D6E71">Events fan out from the outbox to statements, monitoring (Design 4), notifications &mdash; async, exactly-once effects.</text>
+        </svg>
+      </div>
+      <p>Every component is a prior volume: gateway with idempotency keys and per-client limits <span class="xref">Vol 02</span>; client-homed cells <span class="xref">Vol 07</span>; the saga orchestrator with funds-reserve &rarr; screen &rarr; submit and the scheme pivot <span class="xref">Vol 06</span>; outbox fan-out <span class="xref">Vol 05</span>; RPO=0 stores <span class="xref">Vol 03</span>; screening's bulkheads, breaker, and hold-don't-reject degraded mode <span class="xref">Vol 08</span>.</p>
+      <div class="d-phase">The hard part &mdash; correctness across the seams</div>
+      <p>Money's three seams, each with its named answer: client&harr;platform (idempotency keys &mdash; retries never double-pay), platform-internal (one transaction per state change + outbox &mdash; no fact without its event), platform&harr;scheme (the pivot: submitted means forward-only; timeout ambiguity resolves by status query, never blind retry <span class="xref">Vols 02, 06</span>). The daily reconciliation instructions&harr;ledger&harr;scheme is the control that proves all three <span class="xref">Vol 05</span>.</p>
+      <div class="d-phase">Interrogation</div>
+      <p>Worst single failure: one cell &asymp; 7% of clients degraded, wave deploys gate on cell SLOs <span class="xref">Vols 07&ndash;09</span>. Scheme outage: queue-and-acknowledge with signed depth/age bounds <span class="xref">Vol 08</span>. Every SLI at the boundary, burn-rate paged; every consequential action in the hash-chained audit stream <span class="xref">Vols 09&ndash;10</span>. Growth: stamp cells. The one-slide summary: <em>boring parts, rigorously joined.</em></p>
+    </div>
+  </div>
+</section>
+
+<section id="s05">
+  <div class="sec-eyebrow">Section 05</div>
+  <h2>Design 4 &middot; Real-Time Transaction Monitoring Pipeline</h2>
+  <div class="design">
+    <div class="d-head"><span class="d-num">FS Core</span><span class="d-title">"12M events/day, entity-centric detection, 15-minute SLA, coverage provable."</span></div>
+    <div class="d-body">
+      <div class="d-phase">Requirements &amp; numbers</div>
+      <p>600 events/s design, 1,000/s burst, payday &times;5; detection within 15 minutes end-to-end at 99.5%; zero event loss (a compliance property); 5-year queryable history &asymp; 200TB replicated; alert volume ~48k/day &mdash; which Vol 01's estimation already exposed as the real constraint: alert <em>quality</em>, not throughput.</p>
+      <div class="d-phase">The shape</div>
+      <p>Sources publish via outboxes <span class="xref">Vol 05</span> to the entity-keyed <span style="font-family:var(--mono);">enriched-transactions</span> log (24 partitions, ordered per entity). Consumer groups: <strong>detection</strong> (stateful per entity, checkpointed, autoscaled on lag to the partition ceiling <span class="xref">Vol 07</span>), <strong>event store</strong> (entity-partitioned, quorum-durable, hot/cold tiered <span class="xref">Vol 03</span>), <strong>analytics</strong> (deprioritized by the signed shed order), and <strong>AI triage enrichment</strong> off the alert stream, additive and off the critical path <span class="xref">Vol 11</span>. Features for detection served from the fraud/TM feature store <span class="xref">Vol 12</span> behind the versioned watchlist-style caches <span class="xref">Vol 04</span>.</p>
+      <div class="d-phase">The hard part &mdash; the coverage guarantee</div>
+      <p>"No event lost, and prove it" decomposes into: producer outboxes (nothing unpublished vanishes), quorum acks on the log and the store (nothing acknowledged vanishes <span class="xref">Vols 03, 05&ndash;06</span>), DLQ-as-regulated-workflow (nothing unprocessable disappears silently &mdash; a parked event <em>is</em> a coverage gap with a 4h triage SLA), and the end-to-end detection-timeliness SLI measured from event timestamps, feeding both the burn-rate alert and the monthly control report from one measurement <span class="xref">Vol 09</span>. DR reframes the gap as <em>delay, not loss</em>: outboxes accumulate, replay drains, the completion report quantifies &mdash; the regulatory conversation Vol 08 rehearsed.</p>
+      <div class="d-phase">Interrogation</div>
+      <p>Payday surge: lag grows inside its bounded budget, detection never sheds, analytics does &mdash; signed in peacetime. Hot entity: measured, then salted, ordering trade documented <span class="xref">Vol 05</span>. Partition ceiling: capacity review names its arrival date <span class="xref">Vol 09</span>. The alert-quality constraint routes investment to entity-centric consolidation and triage (Designs 5&ndash;6's territory) &mdash; the estimate steering the roadmap, which was always its job.</p>
+    </div>
+  </div>
+</section>
+
+<section id="s06">
+  <div class="sec-eyebrow">Section 06</div>
+  <h2>Design 5 &middot; KYC Data Platform</h2>
+  <div class="design">
+    <div class="d-head"><span class="d-num">FS Core</span><span class="d-title">"40M customers, 12 markets, residency, risk ratings serving decisions and analytics."</span></div>
+    <div class="d-body">
+      <div class="d-phase">Requirements &amp; numbers</div>
+      <p>40M profiles; point reads/writes by customer dominate; full-book rescreen within 4h of a list update (~2,800/s batch surge); two markets require in-country storage; risk ratings consumed by decision paths (read-your-writes, fail-closed under partition &mdash; signed) and analytics (&le;5 min staleness, stated) <span class="xref">Vols 01, 06</span>.</p>
+      <div class="d-phase">The shape</div>
+      <p>Residency partitions above the database: two in-country deployments plus a regional cluster, directory-routed <span class="xref">Vol 03</span>. Inside each: hash-sharded document store (customer aggregates), consistent hashing with virtual nodes for growth. Rating reads: leader + versioned write-through cache with session tokens (the mechanism-level read-your-writes <span class="xref">Vols 04, 06</span>); analytics on lag-bounded replicas with staleness-aware routing. Household and network views: projections off the change stream, eventually consistent, bounds stated <span class="xref">Vols 03, 05</span>. Access: RBAC + market ABAC + case ReBAC, reaching every layer including retrieval <span class="xref">Vols 10, 12</span>.</p>
+      <div class="d-phase">The hard part &mdash; the rescreen surge as a designed operation</div>
+      <p>2,800/s of screening against the same engine serving live payments: bulkheaded rescreen pool, bounded task queue fed at a governed rate, task idempotency on <span style="font-family:var(--mono);">(customer_id, list_version)</span>, adaptive throttle with live-path priority and an early-warning SLA floor, completion report per list version as the regulator-facing artefact <span class="xref">Vols 05, 08</span>. The design turns a quarterly incident into a rehearsed, evidenced procedure &mdash; which is the platform's actual product.</p>
+      <div class="d-phase">Interrogation</div>
+      <p>Leader failover: consensus-elected promotion; decision path fails closed for the seconds of election &mdash; compliance chose C over A, in writing <span class="xref">Vol 06</span>. Erasure vs. retention: personal data keyed for crypto-shredding where records must persist <span class="xref">Vol 10</span>. The cross-market "household" temptation: refused as a join, delivered as a projection &mdash; the distributed-monolith of data, avoided <span class="xref">Vols 03, 07</span>.</p>
+    </div>
+  </div>
+</section>
+
+<section id="s07">
+  <div class="sec-eyebrow">Section 07</div>
+  <h2>Design 6 &middot; AI Investigation Copilot</h2>
+  <div class="design">
+    <div class="d-head"><span class="d-num">FS &times; AI Capstone</span><span class="d-title">"From alert to reviewed narrative &mdash; agentic assistance, on-prem, fully governed."</span></div>
+    <div class="d-body">
+      <div class="d-phase">Requirements &amp; numbers</div>
+      <p>400 investigators, ~8,000 interactions/day, ~1s TTFT and streamed narratives (interactive plane); case content never leaves the estate &rarr; on-prem serving <span class="xref">Vol 11</span>; every claim cited, every run reconstructable, every consequential action human-decided &mdash; the requirements are governance-shaped, which is the point of the design.</p>
+      <div class="d-phase">The shape &mdash; the whole series in one stack</div>
+      <p>Bottom to top: <strong>serving</strong> &mdash; 2&times;2-GPU on-prem nodes, continuous batching, two planes (interactive + eval/batch), prefix-cached case headers <span class="xref">Vol 11</span>. <strong>Knowledge</strong> &mdash; hybrid permission-aware retrieval over case events, entity summaries, procedures; event-synced with deletion propagation; chunk lineage end to end <span class="xref">Vol 12</span>. <strong>Agency</strong> &mdash; engineered workflow with a fenced planning stage; read-only tools under delegated per-run scopes; guardrail stations outside the model; SAR drafting terminating at the dual-SoD approval gate with decision packages <span class="xref">Vol 13</span>. <strong>Platform</strong> &mdash; model gateway (data-class routing, kill switches, cost attribution), composite versioning, eval-gated changes, run traces joining Vol 09's waterfalls to Vol 10's audit events <span class="xref">Vols 09&ndash;11</span>.</p>
+      <div class="d-phase">The hard part &mdash; making trust an artefact</div>
+      <p>The system's binding constraint is neither latency nor tokens; it is <em>warranted trust</em>. The design manufactures it from parts the series built: citations that link to sources (groundedness measurable, not asserted), override signals feeding golden sets (the eval loop closing on human judgment), gate dashboards that detect rubber-stamping before auditors do, seeded probes proving the detectors detect, and the run trace that answers "why did it say this, and who decided?" in one query. Capability where safe, control where not, an accountable human on every consequential decision &mdash; the companion series' throughline, delivered as infrastructure.</p>
+      <div class="d-phase">Interrogation</div>
+      <p>Retrieval degraded &rarr; the agent narrows claims and escalates, game-day verified <span class="xref">Vols 08, 12</span>. Model regression &rarr; composite-version rollback, one config change <span class="xref">Vol 11</span>. Injection via case documents &rarr; screened as untrusted input, adversarial suite on cadence <span class="xref">Vols 12&ndash;13</span>. Adoption 3&times; &rarr; stamp a node. And the question a steering committee should ask any AI capstone: "what happens if we turn it off?" &mdash; answer: investigations continue exactly as before, slower; the copilot is additive by architecture. That answer is the risk committee's "yes."</p>
+    </div>
+  </div>
+</section>
+
+<section id="s08">
+  <div class="sec-eyebrow">Section 08</div>
+  <h2>The Series on One Page</h2>
+  <p class="lead">Fourteen volumes compress to twelve sentences. If a design conversation honors these, the details tend to take care of themselves.</p>
+  <table class="neutral">
+    <tr><th>#</th><th>The principle</th><th>Home</th></tr>
+    <tr><td>1</td><td>Requirements are numbers with percentiles, owners, and measurement points &mdash; adjectives are unpriced risk.</td><td>Vol 01</td></tr>
+    <tr><td>2</td><td>Estimate before you architect; the binding constraint is rarely where the excitement is.</td><td>Vol 01</td></tr>
+    <tr><td>3</td><td>Systems are stateless compute wrapped around carefully managed state; scaling is easy exactly where state isn't.</td><td>Vols 01, 07</td></tr>
+    <tr><td>4</td><td>Every network hop is a toll and every setup round trip a tax; latency budgets decompose or they lie.</td><td>Vol 02</td></tr>
+    <tr><td>5</td><td>Retries need idempotency, timeouts need propagation, and a timeout is never a "no".</td><td>Vols 02, 05&ndash;06</td></tr>
+    <tr><td>6</td><td>Choose stores by guarantees; one system of record per fact, projections consciously derived, staleness stated.</td><td>Vols 03&ndash;04</td></tr>
+    <tr><td>7</td><td>Facts go on logs, tasks on queues; design every consumer as if messages arrive twice, because they will.</td><td>Vol 05</td></tr>
+    <tr><td>8</td><td>Consistency is a per-flow purchase &mdash; who is harmed by staleness vs. by refusal decides the price paid.</td><td>Vols 01, 06</td></tr>
+    <tr><td>9</td><td>Failures are contained, not prevented: bulkheads, breakers, cells &mdash; and the fail-open/closed signature belongs to the risk owner, in peacetime.</td><td>Vol 08</td></tr>
+    <tr><td>10</td><td>Scale nothing you can't observe; the SLI at the user boundary, measured once, serves ops and compliance both.</td><td>Vol 09</td></tr>
+    <tr><td>11</td><td>Identity propagates, privileges shrink to need, tenants prove their walls layer by layer &mdash; logs included.</td><td>Vol 10</td></tr>
+    <tr><td>12</td><td>A model is a component and an agent is a workflow: budgeted, gated, evaluated, replayable &mdash; automate nothing you can't govern.</td><td>Vols 11&ndash;13</td></tr>
+  </table>
+</section>
+
+<section id="s09">
+  <div class="sec-eyebrow">Section 09</div>
+  <h2>The Capstone Lens</h2>
+  <p class="lead">The series taught seventy questions across fourteen lenses. These five survive when only five fit in the meeting &mdash; each one opens a volume's worth of follow-ups.</p>
+  <table>
+    <tr><th>#</th><th>The question</th><th>It opens&hellip;</th></tr>
+    <tr><td>1</td><td>"What are the numbers, and where's the binding constraint?"</td><td>Requirements and estimation discipline &mdash; Vols 01&ndash;02</td></tr>
+    <tr><td>2</td><td>"Walk me through one request &mdash; and one failure."</td><td>The shape, the seams, the containment &mdash; Vols 02&ndash;08</td></tr>
+    <tr><td>3</td><td>"Which trade-offs were made deliberately, and where are they written?"</td><td>The design record; implicit decisions surfaced &mdash; every volume</td></tr>
+    <tr><td>4</td><td>"How do you see it, and what did seeing it last change?"</td><td>Observability as a decision system &mdash; Vol 09</td></tr>
+    <tr><td>5</td><td>"Can you explain, bound, and switch off everything that acts on its own?"</td><td>The governance clause &mdash; Vols 10&ndash;13</td></tr>
+  </table>
+  <div class="callout key">
+    <div class="c-label">Closing note</div>
+    The series began by claiming that consultants add value one level above technology selection &mdash; at requirements, constraints, and trade-offs. Fourteen volumes later the claim has its method: convert adjectives to numbers, find the binding constraint, assemble boring parts rigorously, contain what fails, observe what runs, govern what acts. Every design in this volume is that sentence, six times over. The rest is practice.
+  </div>
+</section>
+
+<section id="s10">
+  <div class="sec-eyebrow">Section 10</div>
+  <h2>Series Index &amp; Reading Paths</h2>
+  <p class="lead">The full series, with three suggested paths through it.</p>
+  <table class="neutral">
+    <tr><th>Vol</th><th>Title</th><th>One-line contents</th></tr>
+    <tr><td>01</td><td>Thinking in Systems</td><td>Requirements, estimation, trade-off discipline, the scaling story</td></tr>
+    <tr><td>02</td><td>Networking &amp; Communication</td><td>Protocols, APIs, load balancing, timeouts and retries</td></tr>
+    <tr><td>03</td><td>Storage &amp; Databases</td><td>Data models, indexing, sharding, replication, isolation</td></tr>
+    <tr><td>04</td><td>Caching &amp; Content Delivery</td><td>Patterns, invalidation, eviction, the failure modes of speed</td></tr>
+    <tr><td>05</td><td>Messaging &amp; Streaming</td><td>Queues vs logs, guarantees, backpressure, event-driven patterns</td></tr>
+    <tr><td>06</td><td>Consistency &amp; Consensus</td><td>The spectrum, quorums, Raft, sagas, time and causality</td></tr>
+    <tr><td>07</td><td>Scalability Patterns</td><td>Statelessness, boundaries, mesh, autoscaling, cells</td></tr>
+    <tr><td>08</td><td>Reliability &amp; Resilience</td><td>Failure taxonomy, containment, DR, degradation, chaos</td></tr>
+    <tr><td>09</td><td>Observability &amp; Performance</td><td>Signals, SLOs, alerting, capacity, evidence-first performance</td></tr>
+    <tr><td>10</td><td>Security &amp; Multi-tenancy</td><td>Identity, authorization, zero trust, isolation, audit</td></tr>
+    <tr><td>11</td><td>AI Infrastructure &amp; Model Serving</td><td>Inference anatomy, the cost triangle, GPUs, gateways, model ops</td></tr>
+    <tr><td>12</td><td>Retrieval &amp; Data Architecture for AI</td><td>Vectors, RAG, hybrid search, feature stores, evaluation, permissions</td></tr>
+    <tr><td>13</td><td>Agentic System Infrastructure</td><td>The loop, orchestration, sandboxes, guardrails, gates, agent identity</td></tr>
+    <tr><td>14</td><td>Canonical Designs Walkthrough</td><td>Six end-to-end designs; the series exercised</td></tr>
+  </table>
+  <h3>Reading paths</h3>
+  <ul>
+    <li><strong>The consultant's fast path (foundations for client conversations):</strong> 01 &rarr; 02 &rarr; 08 &rarr; 09 &rarr; 14 &mdash; requirements, the request path, failure, visibility, synthesis. The five lenses in five sittings.</li>
+    <li><strong>The data-platform path:</strong> 01 &rarr; 03 &rarr; 04 &rarr; 05 &rarr; 06 &rarr; 12 &mdash; state in all its costumes, ending where knowledge meets models.</li>
+    <li><strong>The AI-era path (pairs with the Agentic AI Series):</strong> 01 &rarr; 11 &rarr; 12 &rarr; 13 &rarr; 14 &mdash; the thinking toolkit, then the AI arc entire, then the capstone design that assembles it.</li>
+  </ul>
+  <div class="callout" style="margin-top:20px;">
+    <div class="c-label">Series complete</div>
+    <strong>System Design Series &middot; Volumes 01&ndash;14 &middot; complete.</strong> Companion series: the <strong>Agentic AI Series</strong> (15 volumes) covers what agents should do and how organizations govern them; Volume 13 of this series is its infrastructure counterpart. Every design is a trade-off made explicit &mdash; scale nothing you can't observe, fail nothing you can't recover, and automate nothing you can't govern.
+  </div>
+</section>
+
+<div style="border-top:1px solid var(--rule);padding-top:18px;margin-top:40px;font-size:11px;color:var(--slate);letter-spacing:2px;text-transform:uppercase;">
+  System Design Series &middot; Vol 14 of 14 &middot; Canonical Designs Walkthrough &middot; Series Complete
+</div>
+
+</main>
+</div>
+<footer style="background:#182534;color:#A7A9AC;padding:26px 40px;font-size:12px;letter-spacing:1px;text-align:center;font-family:var(--mono,'JetBrains Mono',monospace);">Infosys Consulting&nbsp;·&nbsp;System Design Series&nbsp;·&nbsp;Vol. 14 of 14 — Canonical Designs Walkthrough&nbsp;·&nbsp;<a href="index.html" style="color:#3699DA;text-decoration:none;">Series index →</a></footer>
+</body>
+</html>

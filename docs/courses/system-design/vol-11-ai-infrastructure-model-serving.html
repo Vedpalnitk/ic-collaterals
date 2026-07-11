@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>System Design Series · Vol 11 · AI Infrastructure & Model Serving</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&family=IBM+Plex+Sans:ital,wght@0,300..700;1,300..700&family=JetBrains+Mono:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --deep-blue:#182534; --blue:#007CC3; --lt-blue:#3699DA; --pavement:#404040;
+  --stone:#A7A9AC; --slate:#6D6E71; --tint-blue:#E6F2FA; --tint-stone:#F0F0F1;
+  --rule:#D6DCEA; --white:#FFFFFF;
+  --sev-high:#C0392B; --sev-med:#E67E22; --sev-low:#27AE60;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:Arial,Helvetica,sans-serif;color:var(--pavement);background:var(--white);font-size:15px;line-height:1.65;}
+
+/* ============ COVER PAGE ============ */
+.cover{min-height:100vh;background:var(--deep-blue);color:var(--white);display:flex;flex-direction:column;justify-content:space-between;padding:56px 72px;page-break-after:always;}
+.cover-top{display:flex;justify-content:space-between;align-items:flex-start;}
+.cover-series{font-size:12px;letter-spacing:4px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;}
+.cover-vol-badge{font-size:12px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;}
+.cover-mid{margin:40px 0;}
+.cover-volnum{font-size:110px;font-weight:bold;color:var(--lt-blue);line-height:1;opacity:.9;}
+.cover-title{font-size:64px;font-weight:bold;line-height:1.08;margin:18px 0 14px;max-width:900px;}
+.cover-subtitle{font-size:22px;color:var(--lt-blue);font-weight:bold;margin-bottom:22px;}
+.cover-lead{font-size:16px;color:#c9d3dc;max-width:760px;line-height:1.7;}
+.cover-throughline{margin-top:26px;padding:16px 22px;border-left:4px solid var(--lt-blue);background:rgba(54,153,218,.08);max-width:760px;font-size:15px;font-style:italic;color:#dbe6ef;}
+.cover-meta{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);margin-top:44px;}
+.cover-meta div{background:var(--deep-blue);padding:16px 18px;}
+.cover-meta .k{font-size:10px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;margin-bottom:6px;}
+.cover-meta .v{font-size:14px;font-weight:bold;color:var(--white);}
+.cover-foot{display:flex;justify-content:space-between;align-items:center;margin-top:40px;font-size:12px;color:var(--stone);letter-spacing:2px;text-transform:uppercase;}
+
+/* ============ LAYOUT GRID ============ */
+.grid{display:grid;grid-template-columns:280px 1fr;min-height:100vh;}
+nav.toc{background:var(--deep-blue);color:var(--white);padding:36px 0;position:sticky;top:0;height:100vh;overflow-y:auto;}
+nav.toc .toc-title{padding:0 26px 14px;font-size:11px;letter-spacing:3px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:12px;}
+nav.toc a{display:block;padding:7px 26px;color:#c9d3dc;text-decoration:none;font-size:12.5px;line-height:1.4;border-left:3px solid transparent;}
+nav.toc a:hover{background:rgba(54,153,218,.14);color:var(--white);border-left-color:var(--lt-blue);}
+nav.toc a .n{color:var(--lt-blue);font-weight:bold;margin-right:8px;}
+main{padding:56px 64px 80px;max-width:1060px;}
+
+/* ============ SECTION STRUCTURE ============ */
+section{margin-bottom:64px;}
+.sec-eyebrow{font-size:11px;letter-spacing:4px;color:var(--blue);text-transform:uppercase;font-weight:bold;margin-bottom:8px;}
+h2{font-size:30px;color:var(--pavement);margin-bottom:14px;line-height:1.2;}
+h3{font-size:19px;color:var(--pavement);margin:26px 0 10px;}
+h4{font-size:15px;color:var(--blue);margin:20px 0 8px;text-transform:uppercase;letter-spacing:1px;}
+p{margin-bottom:13px;max-width:860px;}
+strong{color:var(--pavement);}
+em{color:var(--slate);}
+ul,ol{margin:0 0 14px 24px;max-width:840px;}
+li{margin-bottom:7px;}
+.lead{font-size:17px;color:var(--slate);line-height:1.7;max-width:860px;margin-bottom:20px;}
+
+/* ============ COMPONENTS ============ */
+.callout{border-left:4px solid var(--blue);background:var(--tint-blue);padding:16px 20px;margin:18px 0;max-width:860px;}
+.callout .c-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:6px;}
+.callout.warn{border-left-color:var(--sev-med);background:#FDF3E7;}
+.callout.warn .c-label{color:var(--sev-med);}
+.callout.key{border-left-color:var(--deep-blue);background:var(--tint-stone);}
+.callout.key .c-label{color:var(--deep-blue);}
+
+.xref{display:inline-block;background:var(--tint-blue);color:var(--blue);font-size:11px;font-weight:bold;letter-spacing:1px;padding:2px 10px;border:1px solid var(--lt-blue);border-radius:10px;white-space:nowrap;}
+
+table{border-collapse:collapse;width:100%;max-width:900px;margin:16px 0 22px;font-size:13.5px;}
+th{background:var(--pavement);color:var(--white);text-align:left;padding:10px 14px;font-size:11px;letter-spacing:2px;text-transform:uppercase;}
+td{padding:10px 14px;border:1px solid var(--rule);vertical-align:top;}
+tr:nth-child(even) td{background:var(--tint-blue);}
+table.neutral tr:nth-child(even) td{background:var(--tint-stone);}
+td .mono{font-family:var(--mono);font-size:12.5px;color:var(--deep-blue);font-weight:bold;}
+
+.stage-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0;}
+.stage{background:var(--tint-stone);border-top:4px solid var(--lt-blue);padding:14px;font-size:12.5px;}
+.stage .s-num{font-size:22px;font-weight:bold;color:var(--lt-blue);font-style:italic;}
+.stage .s-title{font-weight:bold;margin:6px 0 6px;color:var(--pavement);font-size:13px;}
+
+.scenario{border:1px solid var(--rule);border-left:6px solid var(--blue);padding:20px 24px;margin:22px 0;max-width:900px;background:var(--white);}
+.scenario.adv{border-left-color:var(--deep-blue);}
+.scenario .sc-tag{display:inline-block;font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);padding:3px 12px;margin-bottom:10px;}
+.scenario.adv .sc-tag{background:var(--deep-blue);}
+.scenario h3{margin-top:4px;}
+
+.worked{background:var(--tint-stone);border:1px solid var(--rule);padding:26px 30px;margin:24px 0;max-width:920px;}
+.worked .w-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);display:inline-block;padding:4px 14px;margin-bottom:14px;}
+.worked .w-step{display:flex;gap:16px;margin-bottom:14px;}
+.worked .w-step .n{flex:0 0 34px;height:34px;border-radius:50%;background:var(--blue);color:var(--white);font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.worked .w-step .t{flex:1;font-size:14px;}
+.math{font-family:var(--mono);background:var(--white);border:1px solid var(--rule);padding:12px 16px;font-size:13px;color:var(--deep-blue);margin:10px 0;display:block;overflow-x:auto;}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0;max-width:920px;}
+.kpi{background:var(--white);border:1px solid var(--rule);border-top:4px solid var(--blue);padding:16px;}
+.kpi .k-num{font-size:30px;font-weight:bold;color:var(--blue);line-height:1.1;}
+.kpi .k-cap{font-size:11.5px;color:var(--slate);margin-top:6px;line-height:1.4;}
+
+.glossary dt{font-weight:bold;color:var(--blue);margin-top:14px;font-size:14.5px;}
+.glossary dd{margin-left:0;font-size:13.5px;color:var(--pavement);max-width:840px;}
+
+.ref-block{border:1px solid var(--rule);padding:14px 18px;margin-bottom:10px;max-width:880px;background:var(--white);}
+.ref-block .r-num{color:var(--blue);font-weight:bold;margin-right:10px;}
+.ref-block .r-src{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--slate);}
+.ref-block .r-title{font-weight:bold;font-size:14px;margin:2px 0;}
+.ref-block .r-url{font-family:var(--mono);font-size:12px;color:var(--lt-blue);word-break:break-all;}
+
+/* ============ ANIMATED DIAGRAMS ============ */
+.anim-frame{border:1px solid var(--rule);background:var(--white);padding:22px 24px 14px;margin:22px 0;max-width:920px;}
+.anim-frame .a-title{font-size:11px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:4px;}
+.anim-frame .a-sub{font-size:12.5px;color:var(--slate);margin-bottom:14px;}
+.anim-frame svg{width:100%;height:auto;display:block;}
+.anim-frame .a-caption{font-size:11.5px;color:var(--slate);margin-top:10px;border-top:1px solid var(--rule);padding-top:8px;}
+.anim-badge{display:inline-block;font-size:9px;letter-spacing:2px;color:var(--white);background:var(--lt-blue);padding:2px 8px;margin-left:8px;vertical-align:middle;border-radius:8px;}
+
+/* packet dot travelling the request path */
+@keyframes pkt-req{
+  0%{transform:translate(0,0);opacity:0;}
+  4%{opacity:1;}
+  22%{transform:translate(170px,0);}
+  38%{transform:translate(340px,0);}
+  40%{transform:translate(340px,0);}
+  58%{transform:translate(510px,0);}
+  60%{transform:translate(510px,0);}
+  78%{transform:translate(680px,0);}
+  96%{opacity:1;}
+  100%{transform:translate(680px,0);opacity:0;}
+}
+@keyframes pkt-resp{
+  0%,50%{transform:translate(680px,42px);opacity:0;}
+  54%{opacity:1;}
+  70%{transform:translate(453px,42px);}
+  85%{transform:translate(227px,42px);}
+  96%{opacity:1;}
+  100%{transform:translate(0,42px);opacity:0;}
+}
+.pkt-req{animation:pkt-req 6s linear infinite;}
+.pkt-resp{animation:pkt-resp 6s linear infinite;}
+@keyframes node-pulse{0%,100%{stroke-width:1.5;}50%{stroke-width:3.5;}}
+.node-live rect{animation:node-pulse 3s ease-in-out infinite;}
+
+/* latency ladder bars grow */
+@keyframes bar-grow{from{width:0;}to{width:var(--bw);}}
+.lat-row{display:flex;align-items:center;gap:14px;margin-bottom:9px;max-width:920px;}
+.lat-row .l-label{flex:0 0 300px;font-size:12.5px;text-align:right;color:var(--pavement);}
+.lat-row .l-track{flex:1;background:var(--tint-stone);height:20px;position:relative;}
+.lat-row .l-bar{height:100%;background:var(--blue);width:var(--bw);animation:bar-grow 1.6s ease-out both;}
+.lat-row.hi .l-bar{background:var(--lt-blue);}
+.lat-row .l-val{flex:0 0 110px;font-family:var(--mono);font-size:12px;color:var(--deep-blue);font-weight:bold;}
+
+/* scaling stages cycle-highlight */
+@keyframes stage-cycle{0%,100%{background:var(--tint-stone);border-top-color:var(--stone);}12%,22%{background:var(--tint-blue);border-top-color:var(--blue);}}
+.scale-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0;}
+.scale-strip .st{background:var(--tint-stone);border-top:4px solid var(--stone);padding:12px;font-size:11.5px;animation:stage-cycle 12s ease-in-out infinite;}
+.scale-strip .st:nth-child(1){animation-delay:0s;}
+.scale-strip .st:nth-child(2){animation-delay:2s;}
+.scale-strip .st:nth-child(3){animation-delay:4s;}
+.scale-strip .st:nth-child(4){animation-delay:6s;}
+.scale-strip .st:nth-child(5){animation-delay:8s;}
+.scale-strip .st:nth-child(6){animation-delay:10s;}
+.scale-strip .st .t{font-weight:bold;font-size:12px;color:var(--pavement);margin-bottom:4px;}
+
+/* dataflow dash animation for pipeline lines */
+@keyframes dashflow{to{stroke-dashoffset:-40;}}
+.flowline{stroke:#3699DA;stroke-width:2.5;stroke-dasharray:7 5;animation:dashflow 1.4s linear infinite;fill:none;}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media print{
+  *{animation:none !important;}
+  nav.toc{display:none;}
+  .grid{display:block;}
+  main{padding:30px;}
+  .cover{page-break-after:always;}
+  section{page-break-inside:avoid;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr;}
+  nav.toc{position:static;height:auto;}
+  main{padding:32px 22px;}
+  .cover{padding:36px 26px;}
+  .cover-title{font-size:40px;}
+  .cover-meta{grid-template-columns:repeat(2,1fr);}
+  .stage-grid,.scale-strip,.kpi-row{grid-template-columns:repeat(2,1fr);}
+}
+
+/* ============ VOL 11 SPECIFIC ANIMATIONS ============ */
+/* token generation: prefill flash then decode tokens appear one by one */
+@keyframes prefill{0%,100%{opacity:0;}6%,18%{opacity:1;}24%{opacity:.35;}90%{opacity:.35;}}
+.pfill{animation:prefill 8s linear infinite;}
+@keyframes tok{0%{opacity:0;}6%{opacity:1;}88%{opacity:1;}94%,100%{opacity:0;}}
+.tok{opacity:0;animation:tok 8s linear infinite;}
+.tk1{animation-delay:2.0s;}.tk2{animation-delay:2.7s;}.tk3{animation-delay:3.4s;}.tk4{animation-delay:4.1s;}.tk5{animation-delay:4.8s;}.tk6{animation-delay:5.5s;}
+/* batching slots fill */
+@keyframes slotfill{0%,100%{opacity:.15;}30%,80%{opacity:1;}}
+.slot1{animation:slotfill 6s ease-in-out infinite;}
+.slot2{animation:slotfill 6s ease-in-out infinite;animation-delay:.8s;}
+.slot3{animation:slotfill 6s ease-in-out infinite;animation-delay:1.6s;}
+.slot4{animation:slotfill 6s ease-in-out infinite;animation-delay:2.4s;}
+
+/* ============ TECHNICAL FAMILY RE-SKIN (Fraunces · IBM Plex Sans · JetBrains Mono) ============ */
+:root{
+  --display:'Fraunces','Times New Roman',serif;
+  --body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;
+  --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+}
+body{font-family:var(--body);}
+.cover-volnum,.cover-title,h2,h3,.scenario h3,.worked h3,.kpi .k-num,.stage .s-num,.glossary dt{font-family:var(--display);}
+.cover-title{font-weight:400;letter-spacing:-0.005em;}
+.cover-volnum{font-weight:400;}
+h2,h3{font-weight:500;}
+.cover-subtitle{font-family:var(--display);font-style:italic;font-weight:400;}
+.lead{font-family:var(--display);font-style:italic;color:var(--slate);}
+.cover-series,.cover-vol-badge,.cover-meta .k,.cover-foot,.sec-eyebrow,h4,
+.callout .c-label,.anim-frame .a-title,.anim-badge,nav.toc .toc-title,
+nav.toc a .n,.scenario .sc-tag,.worked .w-label,.xref,.ref-block .r-src,
+.ref-block .r-url,th,thead th,td .mono,.math{font-family:var(--mono);}
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="cover-top">
+    <div class="cover-series">Self-Learning Primer Series &middot; System Design</div>
+    <div class="cover-vol-badge">Volume 11 &middot; of 14</div>
+  </div>
+  <div class="cover-mid">
+    <div class="cover-volnum">11</div>
+    <div class="cover-title">AI Infrastructure &amp; Model Serving</div>
+    <div class="cover-subtitle">What it takes to serve models in production &mdash; inference, GPUs, and the cost triangle</div>
+    <p class="cover-lead">The AI arc opens where AI systems actually live: infrastructure. Large-model inference is a workload unlike anything in Volumes 01&ndash;10 &mdash; stateful within a request, memory-bound, priced per token, and served from the scarcest hardware in the estate. This volume covers the anatomy of inference, the latency/throughput/cost triangle, the serving optimizations that move it, GPU economics, the deployment spectrum from API to on-premises, model gateways, and the operational discipline &mdash; because a model is a component, and every rule this series has built still applies to it.</p>
+    <div class="cover-throughline">Every design is a trade-off made explicit &mdash; scale nothing you can't observe, fail nothing you can't recover, and automate nothing you can't govern.</div>
+  </div>
+  <div>
+    <div class="cover-meta">
+      <div><div class="k">Volume</div><div class="v">11 of 14</div></div>
+      <div><div class="k">Domain</div><div class="v">System Design &middot; AI Arc</div></div>
+      <div><div class="k">Audience</div><div class="v">Consultants &amp; Architects</div></div>
+      <div><div class="k">Version</div><div class="v">1.0 &middot; Jul 2026</div></div>
+      <div><div class="k">Reading Time</div><div class="v">~65 minutes</div></div>
+    </div>
+    <div class="cover-foot"><span>Self-Learning Primer Series</span><span>Scroll to begin &darr;</span></div>
+  </div>
+</div>
+
+<div class="grid">
+<nav class="toc">
+  <div class="toc-title">Contents</div>
+  <a href="#s01"><span class="n">01</span>The New Workload</a>
+  <a href="#s02"><span class="n">02</span>Anatomy of LLM Inference</a>
+  <a href="#s03"><span class="n">03</span>The Cost Triangle</a>
+  <a href="#s04"><span class="n">04</span>Serving Optimizations</a>
+  <a href="#s05"><span class="n">05</span>GPU Infrastructure &amp; Economics</a>
+  <a href="#s06"><span class="n">06</span>The Deployment Spectrum</a>
+  <a href="#s07"><span class="n">07</span>Model Gateways &amp; Routing</a>
+  <a href="#s08"><span class="n">08</span>Operating Models in Production</a>
+  <a href="#s09"><span class="n">09</span>Observability for Models</a>
+  <a href="#s10"><span class="n">10</span>Worked Example A &middot; Sizing On-Prem</a>
+  <a href="#s11"><span class="n">11</span>Worked Example B &middot; The Model Gateway</a>
+  <a href="#s12"><span class="n">12</span>Worked Example C &middot; AI Triage Budget</a>
+  <a href="#s13"><span class="n">13</span>The Consultant's Lens</a>
+  <a href="#s14"><span class="n">14</span>Glossary</a>
+  <a href="#s15"><span class="n">15</span>References &amp; Reading Order</a>
+</nav>
+
+<main>
+
+<section id="s01">
+  <div class="sec-eyebrow">Section 01</div>
+  <h2>The New Workload</h2>
+  <p class="lead">A large-model inference request breaks the assumptions the rest of the estate was built on. Naming the differences up front explains every pattern that follows.</p>
+  <table>
+    <tr><th>Classical service (Vols 01&ndash;10)</th><th>LLM inference</th><th>Consequence</th></tr>
+    <tr><td>Milliseconds per request</td><td>Seconds &mdash; output generated token by token</td><td>Streaming UX; timeouts and budgets rethought (Section 03)</td></tr>
+    <tr><td>Cost per request &asymp; negligible</td><td>Cents per request, metered in tokens</td><td>Cost is a first-class NFR per call, not a monthly bill surprise</td></tr>
+    <tr><td>Stateless between and within requests</td><td>Stateful <em>within</em> a request (the KV cache grows per token)</td><td>Scheduling, memory, and routing all change (Sections 02, 04)</td></tr>
+    <tr><td>CPU-bound or IO-bound</td><td>Accelerator-bound; memory bandwidth is the wall</td><td>GPU economics dominate design (Section 05)</td></tr>
+    <tr><td>Deterministic outputs</td><td>Probabilistic outputs; quality is a distribution</td><td>Evaluation becomes an infrastructure concern (Section 09, Vol 12)</td></tr>
+    <tr><td>Capacity in QPS</td><td>Capacity in tokens/second, shared across variable-length requests</td><td>Vol 01 estimation gets new units (Worked A)</td></tr>
+  </table>
+  <div class="callout key">
+    <div class="c-label">The stance of the AI arc</div>
+    A model is a component: it has an SLO, a failure mode, a cost curve, a blast radius, and an audit obligation. Everything Vols 01&ndash;10 established &mdash; budgets, bulkheads, breakers, observability, zero trust &mdash; applies to it without exemption. The AI arc adds what is genuinely new and refuses the mystique for the rest. The behavioural side &mdash; what agents should be allowed to <em>do</em> &mdash; is Vol 13 and the companion Agentic AI Series; this volume is the metal underneath.
+  </div>
+</section>
+
+<section id="s02">
+  <div class="sec-eyebrow">Section 02</div>
+  <h2>Anatomy of LLM Inference <span class="anim-badge">Animated</span></h2>
+  <p class="lead">One generation request has two phases with opposite characters &mdash; and the KV cache that links them is the central object of serving engineering.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">Prefill, Then Decode</div>
+    <div class="a-sub">Prefill ingests the whole prompt in one parallel pass (compute-bound, fast per token); decode then generates one token at a time (memory-bandwidth-bound), each step re-reading the growing KV cache.</div>
+    <svg viewBox="0 0 860 220" xmlns="http://www.w3.org/2000/svg" aria-label="Animated prefill and token-by-token decode">
+      <text x="60" y="50" font-family="Arial" font-size="11" font-weight="bold" fill="#404040">PREFILL</text>
+      <g class="pfill"><rect x="160" y="34" width="380" height="26" fill="#007CC3"/><text x="350" y="51" font-family="Arial" font-size="10" fill="#FFFFFF" text-anchor="middle">entire prompt processed in parallel &mdash; one pass</text></g>
+      <text x="560" y="51" font-family="Arial" font-size="9.5" fill="#6D6E71">&rarr; time-to-first-token</text>
+      <text x="60" y="120" font-family="Arial" font-size="11" font-weight="bold" fill="#007CC3">DECODE</text>
+      <g class="tok tk1"><rect x="160" y="104" width="70" height="26" fill="#3699DA"/><text x="195" y="121" font-family="Arial" font-size="9" fill="#FFFFFF" text-anchor="middle">token</text></g>
+      <g class="tok tk2"><rect x="238" y="104" width="70" height="26" fill="#3699DA"/><text x="273" y="121" font-family="Arial" font-size="9" fill="#FFFFFF" text-anchor="middle">token</text></g>
+      <g class="tok tk3"><rect x="316" y="104" width="70" height="26" fill="#3699DA"/><text x="351" y="121" font-family="Arial" font-size="9" fill="#FFFFFF" text-anchor="middle">token</text></g>
+      <g class="tok tk4"><rect x="394" y="104" width="70" height="26" fill="#3699DA"/><text x="429" y="121" font-family="Arial" font-size="9" fill="#FFFFFF" text-anchor="middle">token</text></g>
+      <g class="tok tk5"><rect x="472" y="104" width="70" height="26" fill="#3699DA"/><text x="507" y="121" font-family="Arial" font-size="9" fill="#FFFFFF" text-anchor="middle">token</text></g>
+      <g class="tok tk6"><rect x="550" y="104" width="70" height="26" fill="#3699DA"/><text x="585" y="121" font-family="Arial" font-size="9" fill="#FFFFFF" text-anchor="middle">token</text></g>
+      <text x="640" y="121" font-family="Arial" font-size="9.5" fill="#6D6E71">&rarr; inter-token latency</text>
+      <rect x="160" y="160" width="460" height="30" fill="#F0F0F1" stroke="#A7A9AC" stroke-width="1"/>
+      <text x="390" y="179" font-family="Arial" font-size="9.5" fill="#404040" text-anchor="middle">KV CACHE &mdash; grows with every token; lives in GPU memory for the whole request</text>
+      <text x="640" y="179" font-family="Arial" font-size="9" fill="#6D6E71">the scarce resource</text>
+    </svg>
+    <div class="a-caption">Two latency numbers, two levers: time-to-first-token is dominated by prefill (prompt length matters); tokens-per-second thereafter by memory bandwidth and batching. Report and budget them separately &mdash; a "slow model" complaint is usually one of the two, and the fixes differ.</div>
+  </div>
+
+  <ul>
+    <li><strong>The KV cache is why long contexts cost real money:</strong> attention state per token, per layer, held in GPU memory for the request's life. A long-context request can consume gigabytes &mdash; capacity is as much about memory occupancy as compute. Context discipline (send what's needed, not what's available) is a cost control, and Vol 12's retrieval exists partly to enable it.</li>
+    <li><strong>Decode is memory-bandwidth-bound:</strong> each token re-reads model weights and cache. This single fact explains why batching (many requests sharing each weight read) transforms throughput, and why quantization (smaller weights, less to read) speeds serving &mdash; Section 04's levers are all attacks on the same bottleneck.</li>
+    <li><strong>Variable length breaks classical scheduling:</strong> a request might produce 10 tokens or 4,000 &mdash; unknown in advance. Serving engines schedule token-by-token (Section 04's continuous batching) rather than request-by-request, the deepest difference from every LB pattern in Vol 02.</li>
+  </ul>
+</section>
+
+<section id="s03">
+  <div class="sec-eyebrow">Section 03</div>
+  <h2>The Cost Triangle</h2>
+  <p class="lead">Latency, throughput, cost &mdash; pick the two your flow needs. The triangle is Vol 01's trade-off discipline with GPU prices attached, and it is settled per <em>flow</em>, not per platform.</p>
+  <table class="neutral">
+    <tr><th>You optimize&hellip;</th><th>You do it by&hellip;</th><th>You pay with&hellip;</th><th>Flow archetype</th></tr>
+    <tr><td>Latency (TTFT + tokens/s)</td><td>Small batches, generous memory headroom, smaller/distilled models, speculative decoding</td><td>GPU utilization &darr; &rarr; unit cost &uarr;</td><td>Interactive copilots, in-path decisioning aids</td></tr>
+    <tr><td>Throughput (tokens/s/GPU)</td><td>Aggressive continuous batching, high memory occupancy</td><td>Per-request latency &uarr;, tail especially</td><td>Batch enrichment, document processing, evals</td></tr>
+    <tr><td>Cost (per token / per task)</td><td>Quantization, caching, routing small-first (Section 07), off-peak batch</td><td>Quality risk to be measured, not assumed (Section 09)</td><td>High-volume, low-stakes steps of pipelines</td></tr>
+  </table>
+  <ul>
+    <li><strong>Separate the interactive and batch planes:</strong> the same bulkhead logic as Vol 05's rescreen design &mdash; a batch enrichment job must never queue behind (or ahead of) an investigator's copilot session. Two pools or two priority classes, stated shed order (Vol 08), per-flow SLOs.</li>
+    <li><strong>Cost per <em>task</em>, not per token, is the business number:</strong> a cheaper model that needs three retries and a human correction loses to a dearer one that's right first time. The unit-economics table (tokens &times; price &times; attempts &times; review rate) belongs in the design record next to the latency budget.</li>
+  </ul>
+</section>
+
+<section id="s04">
+  <div class="sec-eyebrow">Section 04</div>
+  <h2>Serving Optimizations <span class="anim-badge">Animated</span></h2>
+  <p class="lead">Four families of optimization move the triangle's corners. Modern serving engines implement all four; knowing them turns vendor claims into checkable statements.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">Continuous Batching</div>
+    <div class="a-sub">Requests join and leave the batch at token boundaries &mdash; slots refill the moment a sequence finishes, instead of waiting for the whole batch to drain.</div>
+    <svg viewBox="0 0 860 180" xmlns="http://www.w3.org/2000/svg" aria-label="Animated continuous batching slots filling and releasing">
+      <rect x="120" y="30" width="620" height="120" fill="#F0F0F1" stroke="#A7A9AC" stroke-width="1.5"/>
+      <text x="430" y="22" font-family="Arial" font-size="10" font-weight="bold" fill="#404040" text-anchor="middle">GPU BATCH &mdash; one decode step serves every active sequence</text>
+      <g class="slot1"><rect x="140" y="45" width="270" height="20" fill="#007CC3"/><text x="275" y="59" font-family="Arial" font-size="9" fill="#FFFFFF" text-anchor="middle">request A &mdash; generating</text></g>
+      <g class="slot2"><rect x="140" y="72" width="200" height="20" fill="#3699DA"/><text x="240" y="86" font-family="Arial" font-size="9" fill="#FFFFFF" text-anchor="middle">request B &mdash; short, exits early</text></g>
+      <g class="slot3"><rect x="140" y="99" width="330" height="20" fill="#007CC3"/><text x="305" y="113" font-family="Arial" font-size="9" fill="#FFFFFF" text-anchor="middle">request C &mdash; long generation</text></g>
+      <g class="slot4"><rect x="140" y="126" width="240" height="20" fill="#3699DA"/><text x="260" y="140" font-family="Arial" font-size="9" fill="#FFFFFF" text-anchor="middle">request D &mdash; joined mid-flight into B's slot</text></g>
+      <text x="500" y="86" font-family="Arial" font-size="9.5" fill="#6D6E71">slots turn over per token &mdash;</text>
+      <text x="500" y="100" font-family="Arial" font-size="9.5" fill="#6D6E71">utilization stays high without</text>
+      <text x="500" y="114" font-family="Arial" font-size="9.5" fill="#6D6E71">head-of-line waits</text>
+    </svg>
+    <div class="a-caption">Static batching made short requests wait for long ones &mdash; Vol 02's head-of-line blocking reborn on GPUs. Continuous batching is its cure and the single biggest throughput multiplier in modern serving.</div>
+  </div>
+
+  <table>
+    <tr><th>Family</th><th>Mechanism</th><th>Moves</th><th>Watch for</th></tr>
+    <tr><td><strong>Batching</strong></td><td>Continuous/in-flight batching; paged KV-cache memory (allocation like virtual memory, not contiguous blocks)</td><td>Throughput &uarr;&uarr;, cost &darr;</td><td>Tail latency under saturation &mdash; cap batch effects on the interactive plane</td></tr>
+    <tr><td><strong>Quantization</strong></td><td>Weights (and sometimes cache) at lower precision (8-/4-bit)</td><td>Memory &darr;, speed &uarr;, cost &darr;</td><td>Quality regression is task-dependent &mdash; gate with evals (Section 09), never assume</td></tr>
+    <tr><td><strong>Speculative decoding</strong></td><td>A small draft model proposes tokens; the target model verifies in one pass</td><td>Latency &darr; (2&ndash;3&times; typical) at same quality</td><td>Draft/target fit matters; gains shrink on hard text</td></tr>
+    <tr><td><strong>Caching</strong></td><td>Prefix/prompt caching (shared system prompts, few-shot preambles priced once); semantic response caching for repeat questions</td><td>TTFT &darr;, cost &darr;&darr; on repetitive workloads</td><td>Vol 04 rules apply in full: freshness bounds, keys including everything the answer varies on, per-tenant scoping (Vol 10)</td></tr>
+  </table>
+</section>
+
+<section id="s05">
+  <div class="sec-eyebrow">Section 05</div>
+  <h2>GPU Infrastructure &amp; Economics</h2>
+  <p class="lead">Accelerators are the estate's most expensive, most contended, and least elastic resource. Their economics reshape capacity planning (Vol 09, Section 08) more than any component since the mainframe.</p>
+  <ul>
+    <li><strong>Utilization is the whole game:</strong> a GPU idles at full price. The design goal is high occupancy on the throughput plane while protecting the interactive plane's headroom &mdash; the two-plane split of Section 03, now as scheduling policy. Fleet-level: bin-packing mixed workloads (serving, evals, batch, fine-tuning) across the same pool, with preemption classes.</li>
+    <li><strong>Memory determines what fits:</strong> model weights + KV cache + activation overhead vs. device memory decides model-per-GPU or GPUs-per-model (tensor/pipeline parallelism &mdash; which adds interconnect as a new failure and performance domain). The sizing arithmetic is Worked A's subject.</li>
+    <li><strong>Elasticity is limited:</strong> procurement lead times, cloud quota negotiation, and the absence of a true spot market at the high end mean Vol 07's autoscaling reflex arrives blunted. Capacity planning is forward contracts and queues, not just autoscalers &mdash; the business calendar (Vol 09) matters more, not less.</li>
+    <li><strong>Failure hygiene:</strong> GPUs fail more often than CPUs and fail weirdly (ECC errors, thermal throttling &mdash; Vol 08's grey failures with silicon). Health checks include compute sanity tests; long-running batch jobs checkpoint (Vol 07's discipline, non-negotiable here).</li>
+  </ul>
+</section>
+
+<section id="s06">
+  <div class="sec-eyebrow">Section 06</div>
+  <h2>The Deployment Spectrum</h2>
+  <p class="lead">Where the model runs is a governance, cost, and capability decision with four honest positions. Regulated estates usually occupy two or three at once, by data class.</p>
+  <table>
+    <tr><th>Position</th><th>Strengths</th><th>Costs &amp; risks</th><th>FS fit</th></tr>
+    <tr><td><strong>API provider (frontier)</strong></td><td>Best capability, zero infra, instant scale</td><td>Data leaves the estate (contracts &amp; controls mitigate; residency may not allow); per-token cost at volume; provider dependency (Vol 08's correlated-failure list grows)</td><td>Low-sensitivity flows; capability-critical steps under DPAs and regional endpoints</td></tr>
+    <tr><td><strong>Cloud-hosted open/managed models</strong></td><td>VPC boundaries, model choice, tuning freedom</td><td>You own serving ops; capability gap to frontier for hard tasks</td><td>The pragmatic middle for most internal workloads</td></tr>
+    <tr><td><strong>On-premises</strong></td><td>Data never leaves; residency and air-gap satisfiable; fixed-cost economics at sustained volume</td><td>Capital + scarce ops skills; capability ceiling; upgrade cycles are hardware projects</td><td>The most sensitive flows &mdash; investigation content, SAR-adjacent material &mdash; where "the prompt is the case file" (Worked A)</td></tr>
+    <tr><td><strong>Edge / in-process small models</strong></td><td>Microsecond latency, zero marginal cost</td><td>Small-model quality; per-device management</td><td>Classification, routing, PII detection as pipeline pre-stages</td></tr>
+  </table>
+  <div class="callout">
+    <div class="c-label">The routing consequence</div>
+    Multiple positions &rArr; a routing layer that sends each request to the right place by data class, capability need, and cost &mdash; Section 07's gateway. The data-classification map (Vol 10) is the routing table's first column: deployment position is chosen by <em>what the prompt contains</em>, not by which team asked first.
+  </div>
+</section>
+
+<section id="s07">
+  <div class="sec-eyebrow">Section 07</div>
+  <h2>Model Gateways &amp; Routing</h2>
+  <p class="lead">The model gateway is Vol 02's API gateway pattern, specialized: one governed front door for every model call in the estate, so thirty teams don't each negotiate with providers, leak keys, and invent logging.</p>
+  <ul>
+    <li><strong>What it centralizes:</strong> provider credentials (Vol 10's secrets, one place); per-team/per-use-case quotas and cost attribution (the token bill becomes governable); data-class routing enforcement (Section 06 &mdash; a prompt tagged case-sensitive <em>cannot</em> reach an external endpoint, by policy, not convention); uniform logging of prompts/responses per retention policy; and the kill switch per model, per use case (Vol 08's breaker, with governance meaning).</li>
+    <li><strong>Routing intelligence, in maturity order:</strong> static per-use-case model choice &rarr; fallback chains (provider outage &rarr; secondary &mdash; Vol 08's failover, with the caveat that a different model is a <em>different component</em>: quality-gate the fallback path with Section 09's evals, don't just wire it) &rarr; cost-tiered routing (small model first, escalate on low confidence or failed validation) &mdash; each step needing better evaluation infrastructure than the last.</li>
+    <li><strong>The anti-pattern, inherited:</strong> Vol 02's gateway-that-grew-a-brain applies &mdash; prompt templates and business logic belong in applications; the gateway carries policy, routing, and accounting. Same line, same governance required to hold it.</li>
+  </ul>
+</section>
+
+<section id="s08">
+  <div class="sec-eyebrow">Section 08</div>
+  <h2>Operating Models in Production</h2>
+  <p class="lead">Models change &mdash; new versions, new prompts, new fine-tunes &mdash; and every change is a behaviour change shipped to production. The deployment discipline of Vols 07&ndash;08 applies, with an evaluation twist.</p>
+  <ul>
+    <li><strong>Version everything that shapes behaviour:</strong> model ID, prompt template, parameters, retrieval config (Vol 12) &mdash; one composite version stamped on every response (Vol 09's correlation discipline). "Which configuration produced this output?" must be a lookup; in this domain it is also an audit answer (Vol 10, Section 08).</li>
+    <li><strong>Ship behaviour changes like code, gated by evals:</strong> offline eval suite (golden sets per use case &mdash; Vol 12 owns the machinery) &rarr; shadow traffic (new config runs silently beside old; outputs compared) &rarr; canary by cell or cohort (Vol 07's waves) &rarr; fleet, with automated rollback on eval-metric or SLO breach. A prompt edit that skips this pipeline is an untested deploy, whatever the ticket says.</li>
+    <li><strong>Provider-side change is a supply-chain risk:</strong> API models update under you &mdash; pin versions where offered, run the eval suite on provider change notices, and keep the gateway's per-model quality dashboard (Section 09) as the tripwire for silent drift.</li>
+  </ul>
+</section>
+
+<section id="s09">
+  <div class="sec-eyebrow">Section 09</div>
+  <h2>Observability for Models</h2>
+  <p class="lead">Vol 09's discipline extends with a new signal class: quality. Latency and errors tell you the model answered; only evaluation tells you it answered <em>well</em>.</p>
+  <ul>
+    <li><strong>The serving metrics:</strong> TTFT and inter-token latency (Section 02's two numbers, as SLIs), tokens/s per GPU, batch occupancy, KV-cache utilization, queue depth per plane, cost per use case per day (the metric finance reads). RED/USE (Vol 09) still frames it; the units changed.</li>
+    <li><strong>The quality signals:</strong> automated eval scores on sampled production traffic (task-specific rubrics, judge models with calibration checks), schema/validation failure rates on structured outputs, human-feedback rates where flows include review (Vol 13's HITL provides the labels), and refusal/guardrail-trigger rates. Trended per composite version (Section 08) &mdash; drift shows up as a slope before it shows up as an incident.</li>
+    <li><strong>Tracing through the model:</strong> the Vol 09 trace continues into prompt assembly, retrieval calls (Vol 12), model invocation, and output validation as spans &mdash; "where did this answer come from" is the same waterfall question, and in this domain it is also the explainability artefact. Log prompts and outputs under Vol 10's data-protection rules: they contain whatever the estate's most sensitive flows put in them.</li>
+  </ul>
+</section>
+
+<section id="s10">
+  <div class="sec-eyebrow">Section 10</div>
+  <h2>Worked Example A &middot; Sizing the On-Prem Investigation Copilot</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Capacity</span>
+    <h3>The brief</h3>
+    <p>The bank will host an open-weights model on-premises for the AML investigation copilot (case summarization, narrative drafting) &mdash; the prompt <em>is</em> the case file, so Section 06's most sensitive position applies. 400 investigators, ~20 copilot interactions/investigator/day, prompts ~6k tokens (case context), outputs ~800 tokens. Interactive latency expected. Size it.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Demand in the new units (Vol 01 method, token edition).</strong><span class="math">400 &times; 20 = 8,000 interactions/day, in an 8h window &rarr; ~17/min avg<br/>Peak factor &times;3 (morning triage) &rarr; ~50/min &asymp; 0.9 req/s<br/>Token load at peak: ~0.9 &times; (6k prefill + 800 decode) &asymp; 5.4k prefill + 720 decode tokens/s</span>Modest &mdash; the number that kills the "we need a GPU farm" opening bid.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Fit the model to memory.</strong> A capable mid-size open-weights model at 8-bit &asymp; 70&ndash;80 GB weights &rarr; 2&times; 80 GB-class GPUs tensor-parallel, leaving ~70 GB for KV cache &mdash; at ~6.7k tokens context each, roomy tens of concurrent sequences. Concurrency needed at peak (0.9 req/s &times; ~15s per request) &asymp; 14 in flight &mdash; fits with headroom on one 2-GPU node.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Latency check against Section 02's two numbers.</strong> TTFT: 6k-token prefill &asymp; ~1s on this class of hardware &mdash; acceptable for the UX, improved further by prefix-caching the stable case-header template (Section 04). Decode at conservative 30&ndash;40 tokens/s streamed &mdash; the 800-token narrative reads out in ~25s, streaming makes it feel immediate. Both stated as SLIs (Section 09).</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Provision for Vol 08, not just for load.</strong> N+1: two nodes (4 GPUs), active-active behind the gateway &mdash; one node's loss halves throughput, doesn't kill the service; maintenance windows become possible. The second node's idle capacity hosts the eval/batch plane (Section 05's bin-packing) with preemption &mdash; paid-for silicon doing double duty.</div></div>
+    <div class="w-step"><div class="n">5</div><div class="t"><strong>The board arithmetic.</strong> 4 GPUs + node infrastructure amortized vs. the API alternative at 8,000 &times; ~7k tokens/day &mdash; but the deciding line is not cost, it is that case content never leaves the estate: the residency/confidentiality argument Section 06 reserved this position for. Cost table attached; sensitivity: if adoption 3&times;'s, add one node &mdash; the design scales by stamping (Vol 07).</div></div>
+  </div>
+</section>
+
+<section id="s11">
+  <div class="sec-eyebrow">Section 11</div>
+  <h2>Worked Example B &middot; The Bank's Model Gateway</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Governance Infrastructure</span>
+    <h3>The brief</h3>
+    <p>Eleven teams now call models: three provider accounts, keys in four config repos (a Vol 10 finding), no cost attribution, and one team routing customer correspondence to an external endpoint against policy. Design the gateway that makes the estate governable without becoming its bottleneck.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>One front door, enforced by network policy.</strong> Direct egress to provider endpoints blocked (Vol 10's micro-segmentation earning again); the gateway holds the only credentials, vault-issued and rotated (Vol 10, Section 04). The four config-repo keys are revoked in week one &mdash; the finding closes before the platform is even clever.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Registration, not friction.</strong> Each use case registers: data class, allowed models/endpoints, quota, cost centre, retention policy for prompt/response logs. The gateway enforces the data-class routing table (Section 06) &mdash; the correspondence-to-external incident becomes structurally impossible, and the audit answer is a policy file, not a promise.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Reliability semantics per Vol 08.</strong> Per-provider breakers and health; fallback chains <em>only</em> where the use case registered an eval-approved secondary (Section 07's caveat operationalized &mdash; no silent quality downgrades); per-use-case kill switch with named owner. Timeouts respect Section 02's shape: TTFT deadline separate from total-generation deadline, streaming kept intact through the gateway.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>The dashboards that justify it (Section 09 &times; Vol 09).</strong> Cost per use case per day; token volumes by model and data class; quality trend per composite version; guardrail-trigger rates feeding Vol 13's machinery. Finance, risk, and engineering read the same platform &mdash; the gateway's real product is a governable AI estate, and it pays for itself the first time a provider incident is one breaker flip instead of eleven emergency changes.</div></div>
+  </div>
+</section>
+
+<section id="s12">
+  <div class="sec-eyebrow">Section 12</div>
+  <h2>Worked Example C &middot; The AI Triage Latency Budget</h2>
+  <div class="scenario adv">
+    <span class="sc-tag">Scenario &middot; Budget Decomposition</span>
+    <h3>The brief</h3>
+    <p>Product wants model-assisted alert triage <em>in the TM pipeline</em>: a language-model step that enriches each alert with a routing recommendation and rationale before it reaches the queue. Detection SLA remains 15 minutes end-to-end (Vol 09); alert volume ~50k/day with payday surges (Vol 01). Fit the model into the pipeline without breaking it.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Place it off the critical path.</strong> The alert lands in the queue immediately (detection SLA untouched); the enrichment is an async consumer group (Vol 05) that annotates within its own SLO &mdash; target: 95% of alerts enriched within 2 minutes of creation. Triage UIs render with or without the annotation; the model is additive, never blocking. The architecture decision <em>is</em> the risk control.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Size the plane (Section 03: throughput corner).</strong> 50k/day &asymp; 0.6/s avg, payday &times;5 &rarr; 3/s; prompt ~2.5k tokens (alert + entity context via Vol 12 retrieval), output ~300. Continuous batching on the throughput plane handles this on a fraction of Worked A's hardware class &mdash; or a cost-tiered route: small model for clear-cut alerts, escalation to the larger one on low confidence (Section 07's maturity step, justified here by volume).</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Surge behaviour, pre-agreed (Vol 08).</strong> Payday backlog &rarr; enrichment lag grows within its bounded budget; if the 2-minute SLO burns (Vol 09's burn rates), the shed order says: enrichment sheds before detection <em>ever</em> feels contention &mdash; unenriched alerts flow to the queue marked as such, and the completion report quantifies coverage. Signed by the FCC operations owner in peacetime, per the house rule.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Quality gates before anyone trusts it (Sections 08&ndash;09).</strong> Golden set of historical alerts with known-good routing; shadow mode for a month (annotations computed, hidden, compared to investigator decisions); canary to one team; agreement-rate and override-rate dashboards per version. The rationale text is stamped with its composite version &mdash; when an investigator challenges a recommendation, the audit trail answers with configuration, inputs, and output (Vol 10, Section 08). The human owns the routing decision throughout &mdash; which is Vol 13's subject, arriving on schedule.</div></div>
+  </div>
+</section>
+
+<section id="s13">
+  <div class="sec-eyebrow">Section 13</div>
+  <h2>The Consultant's Lens</h2>
+  <p class="lead">Five questions for any estate serving or buying model capacity.</p>
+  <table>
+    <tr><th>#</th><th>The question</th><th>What it exposes</th></tr>
+    <tr><td>1</td><td>"For your top AI use case: TTFT, tokens/s, and cost per <em>task</em> &mdash; what are the numbers?"</td><td>Whether the triangle has been measured or just experienced</td></tr>
+    <tr><td>2</td><td>"Which prompts are allowed to reach which endpoints, and what enforces that?"</td><td>Data-class routing as policy vs. hope; the gateway's existence</td></tr>
+    <tr><td>3</td><td>"When the provider has an incident, what happens &mdash; and has the fallback path passed the same evals?"</td><td>AI failover semantics; the silent-quality-downgrade risk</td></tr>
+    <tr><td>4</td><td>"Show me the last prompt change: what evals gated it, and how would you roll it back?"</td><td>Whether behaviour changes ship like code or like emails</td></tr>
+    <tr><td>5</td><td>"What's your GPU utilization, and who pays for the idle?"</td><td>The economics discipline; two-plane scheduling or expensive silence</td></tr>
+  </table>
+</section>
+
+<section id="s14">
+  <div class="sec-eyebrow">Section 14</div>
+  <h2>Glossary</h2>
+  <dl class="glossary">
+    <dt>Composite version</dt><dd>The stamped combination of model, prompt template, parameters, and retrieval config that produced an output.</dd>
+    <dt>Continuous batching</dt><dd>Token-level scheduling admitting and releasing sequences at each decode step; the core serving throughput multiplier.</dd>
+    <dt>Decode / prefill</dt><dd>The token-by-token generation phase (memory-bandwidth-bound) and the parallel prompt-ingestion phase (compute-bound).</dd>
+    <dt>Inter-token latency</dt><dd>Time between generated tokens; with TTFT, one of the two latency SLIs of serving.</dd>
+    <dt>KV cache</dt><dd>Per-request attention state grown per token, resident in GPU memory; the serving capacity constraint.</dd>
+    <dt>Model gateway</dt><dd>Governed single front door for model calls: credentials, quotas, data-class routing, logging, kill switches.</dd>
+    <dt>Paged KV cache</dt><dd>Virtual-memory-style cache allocation eliminating fragmentation; enabler of dense batching.</dd>
+    <dt>Prefix / prompt caching</dt><dd>Reusing computed state for shared prompt prefixes; prices stable preambles once.</dd>
+    <dt>Quantization</dt><dd>Serving weights (and optionally cache) at reduced precision for memory and speed; quality gated by evals.</dd>
+    <dt>Shadow / canary (models)</dt><dd>Running a new composite version silently beside production, then on a cohort, before fleet rollout.</dd>
+    <dt>Speculative decoding</dt><dd>Draft-model token proposals verified by the target model in one pass; latency reduction at equal quality.</dd>
+    <dt>Tensor / pipeline parallelism</dt><dd>Splitting a model across GPUs by layers' tensors or by layer stages when it exceeds one device.</dd>
+    <dt>TTFT</dt><dd>Time to first token &mdash; the prefill-dominated latency users feel as responsiveness.</dd>
+  </dl>
+</section>
+
+<section id="s15">
+  <div class="sec-eyebrow">Section 15</div>
+  <h2>References &amp; Reading Order</h2>
+  <p class="lead">Order: 1&ndash;2 for serving mechanics, 3&ndash;4 for systems, 5&ndash;7 for operations and economics.</p>
+  <div class="ref-block"><span class="r-num">01</span><span class="r-src">Kwon et al.</span><div class="r-title">Efficient Memory Management for LLM Serving with PagedAttention (the vLLM paper)</div><div class="r-url">arxiv.org/abs/2309.06180</div></div>
+  <div class="ref-block"><span class="r-num">02</span><span class="r-src">Yu et al.</span><div class="r-title">Orca: A Distributed Serving System for Transformer-Based Generative Models (continuous batching)</div><div class="r-url">usenix.org/conference/osdi22/presentation/yu</div></div>
+  <div class="ref-block"><span class="r-num">03</span><span class="r-src">Leviathan et al.</span><div class="r-title">Fast Inference from Transformers via Speculative Decoding</div><div class="r-url">arxiv.org/abs/2211.17192</div></div>
+  <div class="ref-block"><span class="r-num">04</span><span class="r-src">Pope et al. &middot; Google</span><div class="r-title">Efficiently Scaling Transformer Inference &mdash; the memory-bandwidth arithmetic</div><div class="r-url">arxiv.org/abs/2211.05102</div></div>
+  <div class="ref-block"><span class="r-num">05</span><span class="r-src">NVIDIA</span><div class="r-title">Triton / TensorRT-LLM Documentation &mdash; production serving reference stack</div><div class="r-url">docs.nvidia.com/tensorrt-llm</div></div>
+  <div class="ref-block"><span class="r-num">06</span><span class="r-src">Anthropic / OpenAI Platform Docs</span><div class="r-title">Provider latency, prompt-caching, and batch API documentation &mdash; the API-position mechanics</div><div class="r-url">docs.anthropic.com</div></div>
+  <div class="ref-block"><span class="r-num">07</span><span class="r-src">a16z / SemiAnalysis</span><div class="r-title">LLM inference economics analyses &mdash; utilization, cost-per-token, fleet planning (verify figures before client use)</div><div class="r-url">semianalysis.com</div></div>
+  <div class="callout" style="margin-top:20px;">
+    <div class="c-label">Next in the series</div>
+    <strong>Volume 12 &middot; Retrieval &amp; Data Architecture for AI</strong> &mdash; how knowledge reaches the model: embeddings and vector search, the RAG pipeline end to end, hybrid retrieval, freshness, feature stores, evaluation infrastructure, and permission-aware retrieval.
+  </div>
+</section>
+
+<div style="border-top:1px solid var(--rule);padding-top:18px;margin-top:40px;font-size:11px;color:var(--slate);letter-spacing:2px;text-transform:uppercase;">
+  System Design Series &middot; Vol 11 of 14 &middot; AI Infrastructure &amp; Model Serving
+</div>
+
+</main>
+</div>
+<footer style="background:#182534;color:#A7A9AC;padding:26px 40px;font-size:12px;letter-spacing:1px;text-align:center;font-family:var(--mono,'JetBrains Mono',monospace);">Infosys Consulting&nbsp;·&nbsp;System Design Series&nbsp;·&nbsp;Vol. 11 of 14 — AI Infrastructure &amp; Model Serving&nbsp;·&nbsp;<a href="index.html" style="color:#3699DA;text-decoration:none;">Series index →</a></footer>
+</body>
+</html>

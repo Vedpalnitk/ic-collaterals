@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>System Design Series · Vol 09 · Observability & Performance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&family=IBM+Plex+Sans:ital,wght@0,300..700;1,300..700&family=JetBrains+Mono:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --deep-blue:#182534; --blue:#007CC3; --lt-blue:#3699DA; --pavement:#404040;
+  --stone:#A7A9AC; --slate:#6D6E71; --tint-blue:#E6F2FA; --tint-stone:#F0F0F1;
+  --rule:#D6DCEA; --white:#FFFFFF;
+  --sev-high:#C0392B; --sev-med:#E67E22; --sev-low:#27AE60;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:Arial,Helvetica,sans-serif;color:var(--pavement);background:var(--white);font-size:15px;line-height:1.65;}
+
+/* ============ COVER PAGE ============ */
+.cover{min-height:100vh;background:var(--deep-blue);color:var(--white);display:flex;flex-direction:column;justify-content:space-between;padding:56px 72px;page-break-after:always;}
+.cover-top{display:flex;justify-content:space-between;align-items:flex-start;}
+.cover-series{font-size:12px;letter-spacing:4px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;}
+.cover-vol-badge{font-size:12px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;}
+.cover-mid{margin:40px 0;}
+.cover-volnum{font-size:110px;font-weight:bold;color:var(--lt-blue);line-height:1;opacity:.9;}
+.cover-title{font-size:64px;font-weight:bold;line-height:1.08;margin:18px 0 14px;max-width:900px;}
+.cover-subtitle{font-size:22px;color:var(--lt-blue);font-weight:bold;margin-bottom:22px;}
+.cover-lead{font-size:16px;color:#c9d3dc;max-width:760px;line-height:1.7;}
+.cover-throughline{margin-top:26px;padding:16px 22px;border-left:4px solid var(--lt-blue);background:rgba(54,153,218,.08);max-width:760px;font-size:15px;font-style:italic;color:#dbe6ef;}
+.cover-meta{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);margin-top:44px;}
+.cover-meta div{background:var(--deep-blue);padding:16px 18px;}
+.cover-meta .k{font-size:10px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;margin-bottom:6px;}
+.cover-meta .v{font-size:14px;font-weight:bold;color:var(--white);}
+.cover-foot{display:flex;justify-content:space-between;align-items:center;margin-top:40px;font-size:12px;color:var(--stone);letter-spacing:2px;text-transform:uppercase;}
+
+/* ============ LAYOUT GRID ============ */
+.grid{display:grid;grid-template-columns:280px 1fr;min-height:100vh;}
+nav.toc{background:var(--deep-blue);color:var(--white);padding:36px 0;position:sticky;top:0;height:100vh;overflow-y:auto;}
+nav.toc .toc-title{padding:0 26px 14px;font-size:11px;letter-spacing:3px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:12px;}
+nav.toc a{display:block;padding:7px 26px;color:#c9d3dc;text-decoration:none;font-size:12.5px;line-height:1.4;border-left:3px solid transparent;}
+nav.toc a:hover{background:rgba(54,153,218,.14);color:var(--white);border-left-color:var(--lt-blue);}
+nav.toc a .n{color:var(--lt-blue);font-weight:bold;margin-right:8px;}
+main{padding:56px 64px 80px;max-width:1060px;}
+
+/* ============ SECTION STRUCTURE ============ */
+section{margin-bottom:64px;}
+.sec-eyebrow{font-size:11px;letter-spacing:4px;color:var(--blue);text-transform:uppercase;font-weight:bold;margin-bottom:8px;}
+h2{font-size:30px;color:var(--pavement);margin-bottom:14px;line-height:1.2;}
+h3{font-size:19px;color:var(--pavement);margin:26px 0 10px;}
+h4{font-size:15px;color:var(--blue);margin:20px 0 8px;text-transform:uppercase;letter-spacing:1px;}
+p{margin-bottom:13px;max-width:860px;}
+strong{color:var(--pavement);}
+em{color:var(--slate);}
+ul,ol{margin:0 0 14px 24px;max-width:840px;}
+li{margin-bottom:7px;}
+.lead{font-size:17px;color:var(--slate);line-height:1.7;max-width:860px;margin-bottom:20px;}
+
+/* ============ COMPONENTS ============ */
+.callout{border-left:4px solid var(--blue);background:var(--tint-blue);padding:16px 20px;margin:18px 0;max-width:860px;}
+.callout .c-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:6px;}
+.callout.warn{border-left-color:var(--sev-med);background:#FDF3E7;}
+.callout.warn .c-label{color:var(--sev-med);}
+.callout.key{border-left-color:var(--deep-blue);background:var(--tint-stone);}
+.callout.key .c-label{color:var(--deep-blue);}
+
+.xref{display:inline-block;background:var(--tint-blue);color:var(--blue);font-size:11px;font-weight:bold;letter-spacing:1px;padding:2px 10px;border:1px solid var(--lt-blue);border-radius:10px;white-space:nowrap;}
+
+table{border-collapse:collapse;width:100%;max-width:900px;margin:16px 0 22px;font-size:13.5px;}
+th{background:var(--pavement);color:var(--white);text-align:left;padding:10px 14px;font-size:11px;letter-spacing:2px;text-transform:uppercase;}
+td{padding:10px 14px;border:1px solid var(--rule);vertical-align:top;}
+tr:nth-child(even) td{background:var(--tint-blue);}
+table.neutral tr:nth-child(even) td{background:var(--tint-stone);}
+td .mono{font-family:var(--mono);font-size:12.5px;color:var(--deep-blue);font-weight:bold;}
+
+.stage-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0;}
+.stage{background:var(--tint-stone);border-top:4px solid var(--lt-blue);padding:14px;font-size:12.5px;}
+.stage .s-num{font-size:22px;font-weight:bold;color:var(--lt-blue);font-style:italic;}
+.stage .s-title{font-weight:bold;margin:6px 0 6px;color:var(--pavement);font-size:13px;}
+
+.scenario{border:1px solid var(--rule);border-left:6px solid var(--blue);padding:20px 24px;margin:22px 0;max-width:900px;background:var(--white);}
+.scenario.adv{border-left-color:var(--deep-blue);}
+.scenario .sc-tag{display:inline-block;font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);padding:3px 12px;margin-bottom:10px;}
+.scenario.adv .sc-tag{background:var(--deep-blue);}
+.scenario h3{margin-top:4px;}
+
+.worked{background:var(--tint-stone);border:1px solid var(--rule);padding:26px 30px;margin:24px 0;max-width:920px;}
+.worked .w-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);display:inline-block;padding:4px 14px;margin-bottom:14px;}
+.worked .w-step{display:flex;gap:16px;margin-bottom:14px;}
+.worked .w-step .n{flex:0 0 34px;height:34px;border-radius:50%;background:var(--blue);color:var(--white);font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.worked .w-step .t{flex:1;font-size:14px;}
+.math{font-family:var(--mono);background:var(--white);border:1px solid var(--rule);padding:12px 16px;font-size:13px;color:var(--deep-blue);margin:10px 0;display:block;overflow-x:auto;}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0;max-width:920px;}
+.kpi{background:var(--white);border:1px solid var(--rule);border-top:4px solid var(--blue);padding:16px;}
+.kpi .k-num{font-size:30px;font-weight:bold;color:var(--blue);line-height:1.1;}
+.kpi .k-cap{font-size:11.5px;color:var(--slate);margin-top:6px;line-height:1.4;}
+
+.glossary dt{font-weight:bold;color:var(--blue);margin-top:14px;font-size:14.5px;}
+.glossary dd{margin-left:0;font-size:13.5px;color:var(--pavement);max-width:840px;}
+
+.ref-block{border:1px solid var(--rule);padding:14px 18px;margin-bottom:10px;max-width:880px;background:var(--white);}
+.ref-block .r-num{color:var(--blue);font-weight:bold;margin-right:10px;}
+.ref-block .r-src{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--slate);}
+.ref-block .r-title{font-weight:bold;font-size:14px;margin:2px 0;}
+.ref-block .r-url{font-family:var(--mono);font-size:12px;color:var(--lt-blue);word-break:break-all;}
+
+/* ============ ANIMATED DIAGRAMS ============ */
+.anim-frame{border:1px solid var(--rule);background:var(--white);padding:22px 24px 14px;margin:22px 0;max-width:920px;}
+.anim-frame .a-title{font-size:11px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:4px;}
+.anim-frame .a-sub{font-size:12.5px;color:var(--slate);margin-bottom:14px;}
+.anim-frame svg{width:100%;height:auto;display:block;}
+.anim-frame .a-caption{font-size:11.5px;color:var(--slate);margin-top:10px;border-top:1px solid var(--rule);padding-top:8px;}
+.anim-badge{display:inline-block;font-size:9px;letter-spacing:2px;color:var(--white);background:var(--lt-blue);padding:2px 8px;margin-left:8px;vertical-align:middle;border-radius:8px;}
+
+/* packet dot travelling the request path */
+@keyframes pkt-req{
+  0%{transform:translate(0,0);opacity:0;}
+  4%{opacity:1;}
+  22%{transform:translate(170px,0);}
+  38%{transform:translate(340px,0);}
+  40%{transform:translate(340px,0);}
+  58%{transform:translate(510px,0);}
+  60%{transform:translate(510px,0);}
+  78%{transform:translate(680px,0);}
+  96%{opacity:1;}
+  100%{transform:translate(680px,0);opacity:0;}
+}
+@keyframes pkt-resp{
+  0%,50%{transform:translate(680px,42px);opacity:0;}
+  54%{opacity:1;}
+  70%{transform:translate(453px,42px);}
+  85%{transform:translate(227px,42px);}
+  96%{opacity:1;}
+  100%{transform:translate(0,42px);opacity:0;}
+}
+.pkt-req{animation:pkt-req 6s linear infinite;}
+.pkt-resp{animation:pkt-resp 6s linear infinite;}
+@keyframes node-pulse{0%,100%{stroke-width:1.5;}50%{stroke-width:3.5;}}
+.node-live rect{animation:node-pulse 3s ease-in-out infinite;}
+
+/* latency ladder bars grow */
+@keyframes bar-grow{from{width:0;}to{width:var(--bw);}}
+.lat-row{display:flex;align-items:center;gap:14px;margin-bottom:9px;max-width:920px;}
+.lat-row .l-label{flex:0 0 300px;font-size:12.5px;text-align:right;color:var(--pavement);}
+.lat-row .l-track{flex:1;background:var(--tint-stone);height:20px;position:relative;}
+.lat-row .l-bar{height:100%;background:var(--blue);width:var(--bw);animation:bar-grow 1.6s ease-out both;}
+.lat-row.hi .l-bar{background:var(--lt-blue);}
+.lat-row .l-val{flex:0 0 110px;font-family:var(--mono);font-size:12px;color:var(--deep-blue);font-weight:bold;}
+
+/* scaling stages cycle-highlight */
+@keyframes stage-cycle{0%,100%{background:var(--tint-stone);border-top-color:var(--stone);}12%,22%{background:var(--tint-blue);border-top-color:var(--blue);}}
+.scale-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0;}
+.scale-strip .st{background:var(--tint-stone);border-top:4px solid var(--stone);padding:12px;font-size:11.5px;animation:stage-cycle 12s ease-in-out infinite;}
+.scale-strip .st:nth-child(1){animation-delay:0s;}
+.scale-strip .st:nth-child(2){animation-delay:2s;}
+.scale-strip .st:nth-child(3){animation-delay:4s;}
+.scale-strip .st:nth-child(4){animation-delay:6s;}
+.scale-strip .st:nth-child(5){animation-delay:8s;}
+.scale-strip .st:nth-child(6){animation-delay:10s;}
+.scale-strip .st .t{font-weight:bold;font-size:12px;color:var(--pavement);margin-bottom:4px;}
+
+/* dataflow dash animation for pipeline lines */
+@keyframes dashflow{to{stroke-dashoffset:-40;}}
+.flowline{stroke:#3699DA;stroke-width:2.5;stroke-dasharray:7 5;animation:dashflow 1.4s linear infinite;fill:none;}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media print{
+  *{animation:none !important;}
+  nav.toc{display:none;}
+  .grid{display:block;}
+  main{padding:30px;}
+  .cover{page-break-after:always;}
+  section{page-break-inside:avoid;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr;}
+  nav.toc{position:static;height:auto;}
+  main{padding:32px 22px;}
+  .cover{padding:36px 26px;}
+  .cover-title{font-size:40px;}
+  .cover-meta{grid-template-columns:repeat(2,1fr);}
+  .stage-grid,.scale-strip,.kpi-row{grid-template-columns:repeat(2,1fr);}
+}
+
+/* ============ VOL 09 SPECIFIC ANIMATIONS ============ */
+/* trace waterfall: spans draw in sequence */
+@keyframes span-draw{0%{transform:scaleX(0);opacity:0;}8%{opacity:1;}100%{transform:scaleX(1);opacity:1;}}
+.spanbar{transform-origin:left;animation:span-draw 1.2s ease-out both;}
+.sp1{animation-delay:.2s;}.sp2{animation-delay:.7s;}.sp3{animation-delay:1.2s;}.sp4{animation-delay:1.6s;}.sp5{animation-delay:2.1s;}.sp6{animation-delay:2.7s;}
+@keyframes trace-loop{0%,88%{opacity:1;}94%{opacity:0;}100%{opacity:1;}}
+.tracewrap{animation:trace-loop 7s linear infinite;}
+/* metric pulse line */
+@keyframes dashmove{to{stroke-dashoffset:-60;}}
+.pulseline{stroke-dasharray:4 4;animation:dashmove 2s linear infinite;}
+
+/* ============ TECHNICAL FAMILY RE-SKIN (Fraunces · IBM Plex Sans · JetBrains Mono) ============ */
+:root{
+  --display:'Fraunces','Times New Roman',serif;
+  --body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;
+  --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+}
+body{font-family:var(--body);}
+.cover-volnum,.cover-title,h2,h3,.scenario h3,.worked h3,.kpi .k-num,.stage .s-num,.glossary dt{font-family:var(--display);}
+.cover-title{font-weight:400;letter-spacing:-0.005em;}
+.cover-volnum{font-weight:400;}
+h2,h3{font-weight:500;}
+.cover-subtitle{font-family:var(--display);font-style:italic;font-weight:400;}
+.lead{font-family:var(--display);font-style:italic;color:var(--slate);}
+.cover-series,.cover-vol-badge,.cover-meta .k,.cover-foot,.sec-eyebrow,h4,
+.callout .c-label,.anim-frame .a-title,.anim-badge,nav.toc .toc-title,
+nav.toc a .n,.scenario .sc-tag,.worked .w-label,.xref,.ref-block .r-src,
+.ref-block .r-url,th,thead th,td .mono,.math{font-family:var(--mono);}
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="cover-top">
+    <div class="cover-series">Self-Learning Primer Series &middot; System Design</div>
+    <div class="cover-vol-badge">Volume 09 &middot; of 14</div>
+  </div>
+  <div class="cover-mid">
+    <div class="cover-volnum">09</div>
+    <div class="cover-title">Observability &amp; Performance</div>
+    <div class="cover-subtitle">Seeing what's happening &mdash; signals, SLOs, capacity, and evidence-first performance</div>
+    <p class="cover-lead">The throughline's first clause &mdash; scale nothing you can't observe &mdash; gets its volume. Metrics, logs, and traces as one correlated discipline rather than three tools; SLOs that drive decisions instead of decorating dashboards; alerting that pages on symptoms and preserves sleep; capacity planning as continuous arithmetic; and performance engineering that begins with a measurement, not a hunch. Every mechanism the previous eight volumes installed is invisible until this one.</p>
+    <div class="cover-throughline">Every design is a trade-off made explicit &mdash; scale nothing you can't observe, fail nothing you can't recover, and automate nothing you can't govern.</div>
+  </div>
+  <div>
+    <div class="cover-meta">
+      <div><div class="k">Volume</div><div class="v">09 of 14</div></div>
+      <div><div class="k">Domain</div><div class="v">System Design</div></div>
+      <div><div class="k">Audience</div><div class="v">Consultants &amp; Architects</div></div>
+      <div><div class="k">Version</div><div class="v">1.0 &middot; Jul 2026</div></div>
+      <div><div class="k">Reading Time</div><div class="v">~55 minutes</div></div>
+    </div>
+    <div class="cover-foot"><span>Self-Learning Primer Series</span><span>Scroll to begin &darr;</span></div>
+  </div>
+</div>
+
+<div class="grid">
+<nav class="toc">
+  <div class="toc-title">Contents</div>
+  <a href="#s01"><span class="n">01</span>Why Observability</a>
+  <a href="#s02"><span class="n">02</span>The Three Signals</a>
+  <a href="#s03"><span class="n">03</span>Metrics &amp; SLOs in Practice</a>
+  <a href="#s04"><span class="n">04</span>Structured Logging</a>
+  <a href="#s05"><span class="n">05</span>Distributed Tracing</a>
+  <a href="#s06"><span class="n">06</span>Alerting Without Fatigue</a>
+  <a href="#s07"><span class="n">07</span>Dashboards &amp; Runbooks</a>
+  <a href="#s08"><span class="n">08</span>Capacity Planning</a>
+  <a href="#s09"><span class="n">09</span>Performance, Evidence-First</a>
+  <a href="#s10"><span class="n">10</span>Worked Example A &middot; Payment SLIs</a>
+  <a href="#s11"><span class="n">11</span>Worked Example B &middot; The Lag Alert</a>
+  <a href="#s12"><span class="n">12</span>Worked Example C &middot; The p99 Hunt</a>
+  <a href="#s13"><span class="n">13</span>The Consultant's Lens</a>
+  <a href="#s14"><span class="n">14</span>Glossary</a>
+  <a href="#s15"><span class="n">15</span>References &amp; Reading Order</a>
+</nav>
+
+<main>
+
+<section id="s01">
+  <div class="sec-eyebrow">Section 01</div>
+  <h2>Why Observability</h2>
+  <p class="lead">Monitoring answers questions you thought to ask in advance; observability lets you answer questions you didn't. In distributed estates &mdash; where failure modes are combinatorial (Vol 08) and behaviour is emergent &mdash; the second capability is the one incidents actually require.</p>
+  <ul>
+    <li><strong>The economics:</strong> Vol 08 said the metrics that matter are time-to-detect and time-to-mitigate. Both are bought here. Instrumentation is cheap at design time and priceless at 3am &mdash; the classic ratio is minutes of code against hours of blind incident.</li>
+    <li><strong>The design stance:</strong> observability is a requirement (Vol 01's NFR list, quietly present all along), not an ops afterthought. "How will we see this fail?" belongs in every design review next to "how does this fail?" &mdash; and every mechanism in Vols 02&ndash;08 shipped with its own required signals (breaker states, replica lag, consumer lag, cache hit rates, cell SLOs).</li>
+    <li><strong>The governance angle:</strong> in FS, observability doubles as evidence. Screening effectiveness windows (Vol 04), rescreen completion (Vol 05), DR detection-delay (Vol 08) &mdash; all are observability artefacts wearing control clothing. Build once, satisfy both audiences.</li>
+  </ul>
+</section>
+
+<section id="s02">
+  <div class="sec-eyebrow">Section 02</div>
+  <h2>The Three Signals</h2>
+  <p class="lead">Metrics, logs, and traces answer different question shapes; correlation is what makes them one discipline. The connective tissue is shared context &mdash; above all, the correlation/trace ID minted at the gateway (Vol 02) and propagated everywhere.</p>
+  <table>
+    <tr><th>Signal</th><th>Shape</th><th>Question it answers</th><th>Cost profile</th></tr>
+    <tr><td><strong>Metrics</strong></td><td>Numeric time series, pre-aggregated by dimensions</td><td>"Is something wrong, how much, since when, where?"</td><td>Cheap to store and query; cardinality is the budget (a per-customer label is a database, not a metric)</td></tr>
+    <tr><td><strong>Logs</strong></td><td>Structured event records with full context</td><td>"What exactly happened in this case?"</td><td>Expensive at volume; sampling and tiering (Vol 03's economics) apply</td></tr>
+    <tr><td><strong>Traces</strong></td><td>Causally-linked spans of one request across services</td><td>"Where did this request spend its time, and which hop failed?"</td><td>Sampled by design; tail-based sampling keeps the interesting ones</td></tr>
+  </table>
+  <p><strong>The workflow they enable together:</strong> a metric breaches (detection) &rarr; exemplar links to a trace (localization: it's the screening hop) &rarr; trace ID filters the logs (explanation: fuzzy-match on a specific list). Detection to explanation in three pivots &mdash; the incident-time experience the whole discipline exists to buy. Instrument to make those pivots possible: consistent IDs, exemplars on latency metrics, trace IDs in every log line.</p>
+</section>
+
+<section id="s03">
+  <div class="sec-eyebrow">Section 03</div>
+  <h2>Metrics &amp; SLOs in Practice</h2>
+  <p class="lead">Vol 01 defined SLI, SLO, and error budget; this is the practice that makes them decision instruments rather than dashboard decoration.</p>
+  <ul>
+    <li><strong>Choose SLIs at the user boundary:</strong> "fraction of payment acknowledgements correct and &lt;500ms, measured at the gateway" &mdash; not internal CPU, not per-service latency. Users experience journeys; SLIs should too. Internal metrics diagnose; boundary SLIs judge.</li>
+    <li><strong>The RED/USE division of labour:</strong> for every service &mdash; Rate, Errors, Duration (the request view); for every resource &mdash; Utilization, Saturation, Errors (the capacity view, and Section 08's raw material). Two acronyms cover ninety percent of what a dashboard needs.</li>
+    <li><strong>Percentiles, correctly:</strong> Vol 01's tail lesson has an instrumentation footnote &mdash; percentiles cannot be averaged across instances; aggregate histograms, then compute. Many "p99 improved" stories are aggregation artefacts.</li>
+    <li><strong>Error budgets as governance:</strong> budget burning fast &rarr; freeze features, spend on reliability; budget untouched &rarr; ship faster, or tighten the SLO to match reality. The monthly SLO review &mdash; owner, burn rate, decisions &mdash; is the ritual that makes the number mean something. An SLO nobody can name the owner of is a screenshot.</li>
+  </ul>
+</section>
+
+<section id="s04">
+  <div class="sec-eyebrow">Section 04</div>
+  <h2>Structured Logging</h2>
+  <p class="lead">Logs earn their cost when they are queryable facts, not prose. Structure is the difference between grep-and-hope and evidence.</p>
+  <ul>
+    <li><strong>The contract:</strong> machine-parseable records (JSON-shaped), consistent field names estate-wide (<span style="font-family:var(--mono);">trace_id</span>, <span style="font-family:var(--mono);">entity_id</span>, <span style="font-family:var(--mono);">event</span>, <span style="font-family:var(--mono);">outcome</span>), event verbs from a small vocabulary, one record per decision that matters. Log the <em>state transition</em>, not the narration.</li>
+    <li><strong>What must never appear:</strong> secrets, tokens, full PANs, raw personal data beyond need &mdash; log redaction is a control, tested like one (Vol 10 owns the policy; this volume owns the plumbing). Design the schema so the sensitive field can't be logged by accident, not just shouldn't.</li>
+    <li><strong>Volume economics:</strong> sample the routine (successful health checks need counting, not storing), keep the consequential (every screening decision, every state transition on money), and tier by age (Vol 03's hot/cold pattern &mdash; recent logs queryable in seconds, older in object storage for the lookback that Vol 08's investigations need).</li>
+    <li><strong>Audit logs are a separate species:</strong> Vol 03's case-event discipline &mdash; append-only, tamper-evident, retention by regulation &mdash; is not the application log stream. Conflating them makes one too expensive and the other legally fragile.</li>
+  </ul>
+</section>
+
+<section id="s05">
+  <div class="sec-eyebrow">Section 05</div>
+  <h2>Distributed Tracing <span class="anim-badge">Animated</span></h2>
+  <p class="lead">A trace stitches one request's journey across services into a waterfall of spans &mdash; the only signal that shows <em>where the time went</em> when a request crosses six components. It is Vol 02's "walk me through one request" question, answered automatically, for every sampled request.</p>
+
+  <div class="anim-frame tracewrap">
+    <div class="a-title">A Payment's Trace</div>
+    <div class="a-sub">Spans draw in causal order &mdash; the waterfall reveals serial hops, the parallel screening/fraud pair, and where the 500ms budget actually went.</div>
+    <svg viewBox="0 0 860 240" xmlns="http://www.w3.org/2000/svg" aria-label="Animated trace waterfall of a payment request across services">
+      <text x="60" y="46" font-family="Arial" font-size="10" fill="#404040">gateway</text>
+      <rect class="spanbar sp1" x="200" y="34" width="600" height="16" fill="#E6F2FA" stroke="#007CC3" stroke-width="1"/>
+      <text x="60" y="76" font-family="Arial" font-size="10" fill="#404040">payment-api</text>
+      <rect class="spanbar sp2" x="215" y="64" width="560" height="16" fill="#E6F2FA" stroke="#007CC3" stroke-width="1"/>
+      <text x="60" y="106" font-family="Arial" font-size="10" fill="#404040">funds-reserve</text>
+      <rect class="spanbar sp3" x="230" y="94" width="90" height="16" fill="#3699DA"/>
+      <text x="60" y="136" font-family="Arial" font-size="10" fill="#404040">screening</text>
+      <rect class="spanbar sp4" x="330" y="124" width="300" height="16" fill="#007CC3"/>
+      <text x="60" y="166" font-family="Arial" font-size="10" fill="#404040">fraud-score</text>
+      <rect class="spanbar sp5" x="330" y="154" width="120" height="16" fill="#3699DA"/>
+      <text x="60" y="196" font-family="Arial" font-size="10" fill="#404040">orchestrator commit</text>
+      <rect class="spanbar sp6" x="640" y="184" width="120" height="16" fill="#3699DA"/>
+      <text x="640" y="136" font-family="Arial" font-size="9.5" fill="#6D6E71">screening dominates the</text>
+      <text x="640" y="150" font-family="Arial" font-size="9.5" fill="#6D6E71">critical path &mdash; 300 of 500ms</text>
+      <line x1="200" y1="215" x2="800" y2="215" stroke="#D6DCEA" stroke-width="1"/>
+      <text x="200" y="232" font-family="Arial" font-size="9" fill="#6D6E71">0ms</text>
+      <text x="780" y="232" font-family="Arial" font-size="9" fill="#6D6E71">500ms</text>
+    </svg>
+    <div class="a-caption">Fraud-score and screening start together (parallelized &mdash; someone read Vol 02) but screening's width sets the critical path: the trace shows in one glance what a week of log archaeology wouldn't.</div>
+  </div>
+
+  <ul>
+    <li><strong>Mechanics in three lines:</strong> context (trace ID + span ID) propagates on every call &mdash; HTTP headers, message headers (Vol 05's events carry it too, linking async flows to their triggers); each service emits spans with timing and attributes; the backend assembles waterfalls. Open standards (OpenTelemetry-class) make this table stakes; the mesh (Vol 07) can emit the network spans for free.</li>
+    <li><strong>Sampling strategy is the design decision:</strong> head-based (decide at entry, cheap, blind to outcomes) vs. tail-based (decide after completion &mdash; keep every error and slow trace, sample the boring). For decision-path systems, tail-based on errors + p99 exceeders is the high-value configuration.</li>
+    <li><strong>Traces expose architecture drift:</strong> the sequential calls that should be parallel, the N+1 query pattern, the surprise fourth hop nobody documented &mdash; Vol 07's boundary-quality question, answerable from production data.</li>
+  </ul>
+</section>
+
+<section id="s06">
+  <div class="sec-eyebrow">Section 06</div>
+  <h2>Alerting Without Fatigue</h2>
+  <p class="lead">Alerts spend human attention &mdash; the scarcest resource in operations. The discipline: page on symptoms, ticket on causes, and let burn rates set urgency.</p>
+  <ul>
+    <li><strong>Symptom-based paging:</strong> page when the <em>user promise</em> is threatened (SLO burn), not when a component wobbles (CPU high, one instance down &mdash; Vol 07 made instances disposable; alerting should believe it). Cause-based signals become annotations and tickets, context for the symptom page.</li>
+    <li><strong>Multi-window burn rates:</strong> fast burn (e.g. consuming a month's budget in an hour) pages immediately; slow burn (budget gone in a week at this rate) makes a ticket. Two windows, two urgencies &mdash; the standard SRE construction that kills both false-urgency and slow-motion misses.</li>
+    <li><strong>Every page passes three tests:</strong> actionable (a human can do something), urgent (it can't wait for morning), and novel (deduplicated, grouped, not the 40th identical page &mdash; Vol 08's correlated failures produce alert storms; grouping is the counter).</li>
+    <li><strong>The fatigue audit:</strong> monthly &mdash; pages per on-call week, fraction actionable, fraction that woke someone for nothing. A team ignoring alerts has rational reasons; fix the alerts, not the team.</li>
+  </ul>
+</section>
+
+<section id="s07">
+  <div class="sec-eyebrow">Section 07</div>
+  <h2>Dashboards &amp; Runbooks</h2>
+  <p class="lead">Dashboards are for answering questions fast; runbooks are for acting fast. Both decay without ownership &mdash; and both are audit-visible artefacts in regulated estates.</p>
+  <ul>
+    <li><strong>Dashboard hierarchy mirrors the incident workflow:</strong> service-level SLO views (is the promise held?) &rarr; RED per service (which service?) &rarr; USE per resource (which resource?) &rarr; deep-dive links to traces and logs. Design for the 3am reader: the top row answers "is it us, how bad, since when".</li>
+    <li><strong>Runbooks earn their name by being executable:</strong> per symptom-alert &mdash; verification steps, decision points with pre-delegated authority (Vol 08's signatures referenced, not re-litigated), rollback/degrade/failover procedures with exact commands, and escalation paths. Tested in game days; stale runbooks fail exactly when trusted.</li>
+    <li><strong>The FS overlay:</strong> the control-evidence dashboards (screening effectiveness window, rescreen completion, DR posture) live beside the engineering ones, generated from the same signals &mdash; one instrumentation estate, two consumers (Section 01's promise kept).</li>
+  </ul>
+</section>
+
+<section id="s08">
+  <div class="sec-eyebrow">Section 08</div>
+  <h2>Capacity Planning</h2>
+  <p class="lead">Capacity planning is Vol 01's estimation discipline running continuously against production data: demand forecast &times; unit cost &times; headroom policy, revisited on a cadence.</p>
+  <ul>
+    <li><strong>The loop:</strong> measure current demand and per-unit capacity (load tests give the honest number &mdash; Vol 07's 55 events/s per instance); forecast demand (growth trend + business calendar: paydays, list updates, year-end); set headroom policy (N+1 survivability from Vol 08 <em>plus</em> autoscaling lag cover from Vol 07); derive the provisioning and the budget. Write the assumptions down &mdash; the forecast's misses teach more than its hits.</li>
+    <li><strong>Watch saturation, not utilization averages:</strong> USE's S is the leading indicator &mdash; queue depths, connection-pool waits, GC pause growth. Systems fail at their saturation points while the utilization average still looks respectable (Vol 01's tail lesson, capacity edition).</li>
+    <li><strong>Ceilings inventory:</strong> every estate has step-function limits &mdash; partition counts (Vol 05), connection maxima, license tiers, IP ranges, that one singleton (Vol 07). The capacity review's most valuable page is the list of ceilings and the date each is projected to arrive.</li>
+  </ul>
+</section>
+
+<section id="s09">
+  <div class="sec-eyebrow">Section 09</div>
+  <h2>Performance, Evidence-First</h2>
+  <p class="lead">Performance work fails when it starts from opinions. The method: reproduce, measure, identify the dominant term, fix that, re-measure &mdash; and stop when the requirement is met, because past that point you are spending complexity on a number nobody asked for (Vol 01's cost discipline).</p>
+  <ul>
+    <li><strong>Find the dominant term with the tools that name it:</strong> traces for cross-service time (Section 05), profilers for in-process CPU (flame graphs make the hot path visible), <span style="font-family:var(--mono);">EXPLAIN</span> for queries (Vol 03's afternoon audit), USE metrics for resource ceilings. The fix family follows the diagnosis: batching for chatty calls (Vol 02), indexes for scans (Vol 03), caches for hot reads (Vol 04), parallelism for serial fans.</li>
+    <li><strong>Load-test the claim, not the demo:</strong> production-shaped traffic (mix, skew, burstiness &mdash; Vol 01's peak factors), production-scale data (the query that flies on 10k rows crawls on 100M), and past the target to find the knee. The knee's location is the capacity plan's key input.</li>
+    <li><strong>Beware the classic false economies:</strong> optimizing the 2% path while the 98% path pays a serial network hop; micro-tuning code in a request that spends 90% of its life waiting on IO; "fixing" p50 while p99 &mdash; the number in the SLO &mdash; is untouched.</li>
+  </ul>
+</section>
+
+<section id="s10">
+  <div class="sec-eyebrow">Section 10</div>
+  <h2>Worked Example A &middot; Instrumenting the Payment Path</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; SLI Design</span>
+    <h3>The brief</h3>
+    <p>Define the observability specification for the cellularized payment platform: the SLIs and SLOs, the signals each component must emit, and the correlation scheme &mdash; such that Vol 08's FMEA mechanisms are all visible in operation.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Boundary SLIs first (Section 03).</strong> Three, at the gateway: acknowledgement success-and-latency (&lt;500ms, correct 201/4xx semantics), status-freshness (scheme response reflected &lt;5s), and acceptance availability (the degraded queue-mode counts as <em>available-degraded</em>, tracked separately &mdash; honesty about Vol 08's modes baked into the SLI definition). SLOs: 99.9% / 99.5% / 99.95% monthly, owners named.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Per-cell decomposition (Vol 07's dividend).</strong> Every SLI computed per cell and fleet-wide; deploy waves gate on cell-level burn (the rollback automation's trigger). One dashboard row per cell, identical layout &mdash; anomaly reading becomes pattern matching.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Mechanism signals, mandated per component:</strong> breaker state transitions (event + gauge), bulkhead pool saturation (USE), outbox relay lag (the Vol 05 correctness seam &mdash; its lag is unpublished regulated facts), orchestrator saga-age histogram (an old in-flight saga is a stuck payment), scheme-queue depth and age (the degraded mode's boundedness, observable). Each maps to a Vol 08 mechanism &mdash; the FMEA register gains a "signal" column and is done.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Correlation scheme:</strong> trace ID minted at the gateway, propagated through calls <em>and</em> outbox events (Vol 05's headers), stamped in every log line and on the instruction record itself &mdash; so a client support query, a trace, and an audit both start from the same ID. Tail-based sampling: 100% of errors, 100% of &gt;400ms, 1% baseline.</div></div>
+  </div>
+</section>
+
+<section id="s11">
+  <div class="sec-eyebrow">Section 11</div>
+  <h2>Worked Example B &middot; The Lag Alert That Respects Sleep</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Alert Design</span>
+    <h3>The brief</h3>
+    <p>The TM pipeline's detection-lag SLA is 15 minutes (Vol 05). The current alert &mdash; "lag &gt; 5 minutes, page" &mdash; fires nightly during batch windows, pages through every payday morning, and was silenced by on-call three weeks ago (nobody noticed). Redesign it.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Diagnose with Section 06's tests.</strong> The alert fails all three: not actionable (payday lag self-heals via autoscaling &mdash; Vol 07 built that), not urgent at 5 minutes against a 15-minute SLA, not novel (fires on schedule). Silencing was the rational response; the design was the failure.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Reframe as an SLO with burn rates.</strong> SLI: fraction of events detected within 15 minutes of ingestion (measured end-to-end via the event timestamps the pipeline already carries &mdash; not proxy lag). SLO: 99.5% monthly. Fast-burn page: budget for the month consumed at &gt;14&times; rate over 1 hour (a real, sustained failure). Slow-burn ticket: &gt;2&times; over 24 hours (creeping degradation &mdash; the partition-ceiling class of problem, caught in daylight).</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Make the page executable (Section 07).</strong> The page links the runbook: check autoscaler at ceiling? (&rarr; the pre-approved partition-expansion procedure) &middot; DLQ spiking? (&rarr; poison-message triage, the Vol 05 workflow) &middot; downstream store saturated? (&rarr; the feature-store breaker and shed order). Three checks, three pre-authorized actions &mdash; 3am-shaped.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Close the compliance loop.</strong> The same SLI feeds the monthly control report (detection timeliness &mdash; the regulator-facing number) and the alert &mdash; one measurement, two consumers, no drift between "what ops watches" and "what compliance reports". The silenced-alert incident gets its blameless review (Vol 08), finding: alert design, not on-call discipline.</div></div>
+  </div>
+</section>
+
+<section id="s12">
+  <div class="sec-eyebrow">Section 12</div>
+  <h2>Worked Example C &middot; The p99 Hunt</h2>
+  <div class="scenario adv">
+    <span class="sc-tag">Scenario &middot; Performance Investigation</span>
+    <h3>The brief</h3>
+    <p>Post-fix regression: screening p99 has crept from 180ms to 420ms over six weeks (p50 unchanged at 45ms) &mdash; inside the 500ms payment budget but trending out. No deploys correlate. Find it with the Section 09 method; the estate has the Vol 09 instrumentation.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Segment before speculating.</strong> p99 by cell: uniform (not a bad node). By match type: fuzzy-heavy requests degraded 3&times;, exact matches unchanged &mdash; the bimodality (Vol 02 Worked B) is back in a new costume. The metric dimensions chosen in Worked A pay for themselves here.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Trace the slow class (tail sampling kept them all).</strong> Waterfall shows the fuzzy path's time inside the matching span &mdash; not network, not the profile fetch. In-process problem &rarr; profiler, per Section 09's tool-to-diagnosis mapping.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Flame graph names it.</strong> Candidate-set generation dominates &mdash; and correlating with the business calendar: six weeks ago a list update added a large volume of entries with short name tokens, inflating fuzzy candidate sets. No deploy, a <em>data</em> change &mdash; the class of regression that "no code changed" investigations always miss.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Fix the dominant term, re-measure, stop.</strong> Token-frequency-aware candidate pruning (a bounded algorithmic fix in the matching engine); p99 returns to 190ms under production-shaped load test replaying the payday mix. The residual 10ms over baseline is documented and accepted &mdash; the requirement is 500, chasing 180 is vanity (Section 09's stopping rule).</div></div>
+    <div class="w-step"><div class="n">5</div><div class="t"><strong>Institutionalize the lesson.</strong> New leading indicator: candidate-set-size histogram per list version, alerting on distribution shift at list-load time &mdash; the next data-shaped regression gets caught at ingestion, not week six. Detection improved: Vol 08's post-incident question, answered.</div></div>
+  </div>
+</section>
+
+<section id="s13">
+  <div class="sec-eyebrow">Section 13</div>
+  <h2>The Consultant's Lens</h2>
+  <p class="lead">Five questions that reveal whether an estate can see itself.</p>
+  <table>
+    <tr><th>#</th><th>The question</th><th>What it exposes</th></tr>
+    <tr><td>1</td><td>"Pick yesterday's slowest user request. Show me where its time went."</td><td>Whether tracing exists in practice, or only in the platform inventory</td></tr>
+    <tr><td>2</td><td>"Which SLOs have owners, and what decision did one drive last quarter?"</td><td>SLOs as governance vs. wall decoration</td></tr>
+    <tr><td>3</td><td>"How many pages last month, and what fraction were actionable?"</td><td>Alert fatigue &mdash; and the silenced-alert risk hiding behind it</td></tr>
+    <tr><td>4</td><td>"What's the next capacity ceiling you'll hit, and when?"</td><td>Whether capacity is planned or discovered</td></tr>
+    <tr><td>5</td><td>"When p99 regressed last, was the diagnosis a measurement or a meeting?"</td><td>Evidence-first performance culture, or the opinion economy</td></tr>
+  </table>
+</section>
+
+<section id="s14">
+  <div class="sec-eyebrow">Section 14</div>
+  <h2>Glossary</h2>
+  <dl class="glossary">
+    <dt>Burn rate</dt><dd>Speed of error-budget consumption relative to plan; multi-window burn thresholds set paging urgency.</dd>
+    <dt>Cardinality</dt><dd>The number of distinct label combinations on a metric; the cost driver of metrics systems.</dd>
+    <dt>Exemplar</dt><dd>A trace reference attached to a metric bucket, linking "the p99 is bad" to an actual slow request.</dd>
+    <dt>Flame graph</dt><dd>Profiler visualization of call-stack CPU time; makes the in-process hot path legible.</dd>
+    <dt>Head- / tail-based sampling</dt><dd>Trace-keeping decided at request start (cheap, outcome-blind) vs. after completion (keeps errors and outliers).</dd>
+    <dt>Observability</dt><dd>The ability to answer unanticipated questions about system behaviour from its emitted signals.</dd>
+    <dt>RED / USE</dt><dd>Rate-Errors-Duration per service; Utilization-Saturation-Errors per resource &mdash; the two dashboard grammars.</dd>
+    <dt>Runbook</dt><dd>Executable per-alert procedure: verification, pre-authorized actions, escalation &mdash; tested in game days.</dd>
+    <dt>Saturation</dt><dd>Queueing pressure on a resource (depths, waits); the leading indicator utilization averages hide.</dd>
+    <dt>SLI / SLO</dt><dd>The measurement and the target on a user-boundary promise (Vol 01); the unit of reliability governance.</dd>
+    <dt>Span / trace</dt><dd>One timed operation with context; the causally-linked set of spans for one request across services.</dd>
+    <dt>Structured logging</dt><dd>Machine-parseable event records with consistent fields, making logs queryable evidence.</dd>
+    <dt>Symptom-based alerting</dt><dd>Paging on threats to user promises (SLO burn) rather than component-level causes.</dd>
+  </dl>
+</section>
+
+<section id="s15">
+  <div class="sec-eyebrow">Section 15</div>
+  <h2>References &amp; Reading Order</h2>
+  <p class="lead">Order: 1&ndash;2 for SLO practice, 3&ndash;4 for signals and standards, 5&ndash;7 for performance method.</p>
+  <div class="ref-block"><span class="r-num">01</span><span class="r-src">Google SRE Workbook</span><div class="r-title">Implementing SLOs &amp; Alerting on SLOs &mdash; the multi-window burn-rate construction</div><div class="r-url">sre.google/workbook/implementing-slos</div></div>
+  <div class="ref-block"><span class="r-num">02</span><span class="r-src">Beyer et al. &middot; O'Reilly</span><div class="r-title">Site Reliability Engineering &mdash; Monitoring Distributed Systems &amp; Being On-Call</div><div class="r-url">sre.google/sre-book/monitoring-distributed-systems</div></div>
+  <div class="ref-block"><span class="r-num">03</span><span class="r-src">OpenTelemetry</span><div class="r-title">Specification &amp; Semantic Conventions &mdash; the instrumentation standard</div><div class="r-url">opentelemetry.io/docs/specs</div></div>
+  <div class="ref-block"><span class="r-num">04</span><span class="r-src">Majors, Fong-Jones, Miranda &middot; O'Reilly</span><div class="r-title">Observability Engineering &mdash; high-cardinality debugging and the questions-you-didn't-ask stance</div><div class="r-url">oreilly.com/library/view/observability-engineering/9781492076438</div></div>
+  <div class="ref-block"><span class="r-num">05</span><span class="r-src">Gregg</span><div class="r-title">Systems Performance (2nd ed.) &amp; The USE Method</div><div class="r-url">brendangregg.com/usemethod.html</div></div>
+  <div class="ref-block"><span class="r-num">06</span><span class="r-src">Gregg</span><div class="r-title">Flame Graphs &mdash; visualization and methodology</div><div class="r-url">brendangregg.com/flamegraphs.html</div></div>
+  <div class="ref-block"><span class="r-num">07</span><span class="r-src">Dean &amp; Barroso &middot; CACM</span><div class="r-title">The Tail at Scale (revisited &mdash; now with the tools to see it)</div><div class="r-url">cacm.acm.org/research/the-tail-at-scale</div></div>
+  <div class="callout" style="margin-top:20px;">
+    <div class="c-label">Next in the series</div>
+    <strong>Volume 10 &middot; Security &amp; Multi-tenancy</strong> &mdash; keeping tenants and secrets apart: identity and authorization at scale, zero trust, data protection, tenancy isolation models, and auditability &mdash; the governance clause's enforcement layer.
+  </div>
+</section>
+
+<div style="border-top:1px solid var(--rule);padding-top:18px;margin-top:40px;font-size:11px;color:var(--slate);letter-spacing:2px;text-transform:uppercase;">
+  System Design Series &middot; Vol 09 of 14 &middot; Observability &amp; Performance
+</div>
+
+</main>
+</div>
+<footer style="background:#182534;color:#A7A9AC;padding:26px 40px;font-size:12px;letter-spacing:1px;text-align:center;font-family:var(--mono,'JetBrains Mono',monospace);">Infosys Consulting&nbsp;·&nbsp;System Design Series&nbsp;·&nbsp;Vol. 09 of 14 — Observability &amp; Performance&nbsp;·&nbsp;<a href="index.html" style="color:#3699DA;text-decoration:none;">Series index →</a></footer>
+</body>
+</html>
