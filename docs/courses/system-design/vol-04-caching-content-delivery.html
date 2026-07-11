@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>System Design Series · Vol 04 · Caching & Content Delivery</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&family=IBM+Plex+Sans:ital,wght@0,300..700;1,300..700&family=JetBrains+Mono:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --deep-blue:#182534; --blue:#007CC3; --lt-blue:#3699DA; --pavement:#404040;
+  --stone:#A7A9AC; --slate:#6D6E71; --tint-blue:#E6F2FA; --tint-stone:#F0F0F1;
+  --rule:#D6DCEA; --white:#FFFFFF;
+  --sev-high:#C0392B; --sev-med:#E67E22; --sev-low:#27AE60;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:Arial,Helvetica,sans-serif;color:var(--pavement);background:var(--white);font-size:15px;line-height:1.65;}
+
+/* ============ COVER PAGE ============ */
+.cover{min-height:100vh;background:var(--deep-blue);color:var(--white);display:flex;flex-direction:column;justify-content:space-between;padding:56px 72px;page-break-after:always;}
+.cover-top{display:flex;justify-content:space-between;align-items:flex-start;}
+.cover-series{font-size:12px;letter-spacing:4px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;}
+.cover-vol-badge{font-size:12px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;}
+.cover-mid{margin:40px 0;}
+.cover-volnum{font-size:110px;font-weight:bold;color:var(--lt-blue);line-height:1;opacity:.9;}
+.cover-title{font-size:64px;font-weight:bold;line-height:1.08;margin:18px 0 14px;max-width:900px;}
+.cover-subtitle{font-size:22px;color:var(--lt-blue);font-weight:bold;margin-bottom:22px;}
+.cover-lead{font-size:16px;color:#c9d3dc;max-width:760px;line-height:1.7;}
+.cover-throughline{margin-top:26px;padding:16px 22px;border-left:4px solid var(--lt-blue);background:rgba(54,153,218,.08);max-width:760px;font-size:15px;font-style:italic;color:#dbe6ef;}
+.cover-meta{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);margin-top:44px;}
+.cover-meta div{background:var(--deep-blue);padding:16px 18px;}
+.cover-meta .k{font-size:10px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;margin-bottom:6px;}
+.cover-meta .v{font-size:14px;font-weight:bold;color:var(--white);}
+.cover-foot{display:flex;justify-content:space-between;align-items:center;margin-top:40px;font-size:12px;color:var(--stone);letter-spacing:2px;text-transform:uppercase;}
+
+/* ============ LAYOUT GRID ============ */
+.grid{display:grid;grid-template-columns:280px 1fr;min-height:100vh;}
+nav.toc{background:var(--deep-blue);color:var(--white);padding:36px 0;position:sticky;top:0;height:100vh;overflow-y:auto;}
+nav.toc .toc-title{padding:0 26px 14px;font-size:11px;letter-spacing:3px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:12px;}
+nav.toc a{display:block;padding:7px 26px;color:#c9d3dc;text-decoration:none;font-size:12.5px;line-height:1.4;border-left:3px solid transparent;}
+nav.toc a:hover{background:rgba(54,153,218,.14);color:var(--white);border-left-color:var(--lt-blue);}
+nav.toc a .n{color:var(--lt-blue);font-weight:bold;margin-right:8px;}
+main{padding:56px 64px 80px;max-width:1060px;}
+
+/* ============ SECTION STRUCTURE ============ */
+section{margin-bottom:64px;}
+.sec-eyebrow{font-size:11px;letter-spacing:4px;color:var(--blue);text-transform:uppercase;font-weight:bold;margin-bottom:8px;}
+h2{font-size:30px;color:var(--pavement);margin-bottom:14px;line-height:1.2;}
+h3{font-size:19px;color:var(--pavement);margin:26px 0 10px;}
+h4{font-size:15px;color:var(--blue);margin:20px 0 8px;text-transform:uppercase;letter-spacing:1px;}
+p{margin-bottom:13px;max-width:860px;}
+strong{color:var(--pavement);}
+em{color:var(--slate);}
+ul,ol{margin:0 0 14px 24px;max-width:840px;}
+li{margin-bottom:7px;}
+.lead{font-size:17px;color:var(--slate);line-height:1.7;max-width:860px;margin-bottom:20px;}
+
+/* ============ COMPONENTS ============ */
+.callout{border-left:4px solid var(--blue);background:var(--tint-blue);padding:16px 20px;margin:18px 0;max-width:860px;}
+.callout .c-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:6px;}
+.callout.warn{border-left-color:var(--sev-med);background:#FDF3E7;}
+.callout.warn .c-label{color:var(--sev-med);}
+.callout.key{border-left-color:var(--deep-blue);background:var(--tint-stone);}
+.callout.key .c-label{color:var(--deep-blue);}
+
+.xref{display:inline-block;background:var(--tint-blue);color:var(--blue);font-size:11px;font-weight:bold;letter-spacing:1px;padding:2px 10px;border:1px solid var(--lt-blue);border-radius:10px;white-space:nowrap;}
+
+table{border-collapse:collapse;width:100%;max-width:900px;margin:16px 0 22px;font-size:13.5px;}
+th{background:var(--pavement);color:var(--white);text-align:left;padding:10px 14px;font-size:11px;letter-spacing:2px;text-transform:uppercase;}
+td{padding:10px 14px;border:1px solid var(--rule);vertical-align:top;}
+tr:nth-child(even) td{background:var(--tint-blue);}
+table.neutral tr:nth-child(even) td{background:var(--tint-stone);}
+td .mono{font-family:var(--mono);font-size:12.5px;color:var(--deep-blue);font-weight:bold;}
+
+.stage-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0;}
+.stage{background:var(--tint-stone);border-top:4px solid var(--lt-blue);padding:14px;font-size:12.5px;}
+.stage .s-num{font-size:22px;font-weight:bold;color:var(--lt-blue);font-style:italic;}
+.stage .s-title{font-weight:bold;margin:6px 0 6px;color:var(--pavement);font-size:13px;}
+
+.scenario{border:1px solid var(--rule);border-left:6px solid var(--blue);padding:20px 24px;margin:22px 0;max-width:900px;background:var(--white);}
+.scenario.adv{border-left-color:var(--deep-blue);}
+.scenario .sc-tag{display:inline-block;font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);padding:3px 12px;margin-bottom:10px;}
+.scenario.adv .sc-tag{background:var(--deep-blue);}
+.scenario h3{margin-top:4px;}
+
+.worked{background:var(--tint-stone);border:1px solid var(--rule);padding:26px 30px;margin:24px 0;max-width:920px;}
+.worked .w-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);display:inline-block;padding:4px 14px;margin-bottom:14px;}
+.worked .w-step{display:flex;gap:16px;margin-bottom:14px;}
+.worked .w-step .n{flex:0 0 34px;height:34px;border-radius:50%;background:var(--blue);color:var(--white);font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.worked .w-step .t{flex:1;font-size:14px;}
+.math{font-family:var(--mono);background:var(--white);border:1px solid var(--rule);padding:12px 16px;font-size:13px;color:var(--deep-blue);margin:10px 0;display:block;overflow-x:auto;}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0;max-width:920px;}
+.kpi{background:var(--white);border:1px solid var(--rule);border-top:4px solid var(--blue);padding:16px;}
+.kpi .k-num{font-size:30px;font-weight:bold;color:var(--blue);line-height:1.1;}
+.kpi .k-cap{font-size:11.5px;color:var(--slate);margin-top:6px;line-height:1.4;}
+
+.glossary dt{font-weight:bold;color:var(--blue);margin-top:14px;font-size:14.5px;}
+.glossary dd{margin-left:0;font-size:13.5px;color:var(--pavement);max-width:840px;}
+
+.ref-block{border:1px solid var(--rule);padding:14px 18px;margin-bottom:10px;max-width:880px;background:var(--white);}
+.ref-block .r-num{color:var(--blue);font-weight:bold;margin-right:10px;}
+.ref-block .r-src{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--slate);}
+.ref-block .r-title{font-weight:bold;font-size:14px;margin:2px 0;}
+.ref-block .r-url{font-family:var(--mono);font-size:12px;color:var(--lt-blue);word-break:break-all;}
+
+/* ============ ANIMATED DIAGRAMS ============ */
+.anim-frame{border:1px solid var(--rule);background:var(--white);padding:22px 24px 14px;margin:22px 0;max-width:920px;}
+.anim-frame .a-title{font-size:11px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:4px;}
+.anim-frame .a-sub{font-size:12.5px;color:var(--slate);margin-bottom:14px;}
+.anim-frame svg{width:100%;height:auto;display:block;}
+.anim-frame .a-caption{font-size:11.5px;color:var(--slate);margin-top:10px;border-top:1px solid var(--rule);padding-top:8px;}
+.anim-badge{display:inline-block;font-size:9px;letter-spacing:2px;color:var(--white);background:var(--lt-blue);padding:2px 8px;margin-left:8px;vertical-align:middle;border-radius:8px;}
+
+/* packet dot travelling the request path */
+@keyframes pkt-req{
+  0%{transform:translate(0,0);opacity:0;}
+  4%{opacity:1;}
+  22%{transform:translate(170px,0);}
+  38%{transform:translate(340px,0);}
+  40%{transform:translate(340px,0);}
+  58%{transform:translate(510px,0);}
+  60%{transform:translate(510px,0);}
+  78%{transform:translate(680px,0);}
+  96%{opacity:1;}
+  100%{transform:translate(680px,0);opacity:0;}
+}
+@keyframes pkt-resp{
+  0%,50%{transform:translate(680px,42px);opacity:0;}
+  54%{opacity:1;}
+  70%{transform:translate(453px,42px);}
+  85%{transform:translate(227px,42px);}
+  96%{opacity:1;}
+  100%{transform:translate(0,42px);opacity:0;}
+}
+.pkt-req{animation:pkt-req 6s linear infinite;}
+.pkt-resp{animation:pkt-resp 6s linear infinite;}
+@keyframes node-pulse{0%,100%{stroke-width:1.5;}50%{stroke-width:3.5;}}
+.node-live rect{animation:node-pulse 3s ease-in-out infinite;}
+
+/* latency ladder bars grow */
+@keyframes bar-grow{from{width:0;}to{width:var(--bw);}}
+.lat-row{display:flex;align-items:center;gap:14px;margin-bottom:9px;max-width:920px;}
+.lat-row .l-label{flex:0 0 300px;font-size:12.5px;text-align:right;color:var(--pavement);}
+.lat-row .l-track{flex:1;background:var(--tint-stone);height:20px;position:relative;}
+.lat-row .l-bar{height:100%;background:var(--blue);width:var(--bw);animation:bar-grow 1.6s ease-out both;}
+.lat-row.hi .l-bar{background:var(--lt-blue);}
+.lat-row .l-val{flex:0 0 110px;font-family:var(--mono);font-size:12px;color:var(--deep-blue);font-weight:bold;}
+
+/* scaling stages cycle-highlight */
+@keyframes stage-cycle{0%,100%{background:var(--tint-stone);border-top-color:var(--stone);}12%,22%{background:var(--tint-blue);border-top-color:var(--blue);}}
+.scale-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0;}
+.scale-strip .st{background:var(--tint-stone);border-top:4px solid var(--stone);padding:12px;font-size:11.5px;animation:stage-cycle 12s ease-in-out infinite;}
+.scale-strip .st:nth-child(1){animation-delay:0s;}
+.scale-strip .st:nth-child(2){animation-delay:2s;}
+.scale-strip .st:nth-child(3){animation-delay:4s;}
+.scale-strip .st:nth-child(4){animation-delay:6s;}
+.scale-strip .st:nth-child(5){animation-delay:8s;}
+.scale-strip .st:nth-child(6){animation-delay:10s;}
+.scale-strip .st .t{font-weight:bold;font-size:12px;color:var(--pavement);margin-bottom:4px;}
+
+/* dataflow dash animation for pipeline lines */
+@keyframes dashflow{to{stroke-dashoffset:-40;}}
+.flowline{stroke:#3699DA;stroke-width:2.5;stroke-dasharray:7 5;animation:dashflow 1.4s linear infinite;fill:none;}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media print{
+  *{animation:none !important;}
+  nav.toc{display:none;}
+  .grid{display:block;}
+  main{padding:30px;}
+  .cover{page-break-after:always;}
+  section{page-break-inside:avoid;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr;}
+  nav.toc{position:static;height:auto;}
+  main{padding:32px 22px;}
+  .cover{padding:36px 26px;}
+  .cover-title{font-size:40px;}
+  .cover-meta{grid-template-columns:repeat(2,1fr);}
+  .stage-grid,.scale-strip,.kpi-row{grid-template-columns:repeat(2,1fr);}
+}
+
+/* ============ VOL 04 SPECIFIC ANIMATIONS ============ */
+/* cache-aside: miss path then hit path */
+@keyframes ca-miss{0%{transform:translate(0,0);opacity:0;}4%{opacity:1;}18%{transform:translate(180px,0);}24%{transform:translate(180px,0);}40%{transform:translate(180px,88px);}46%{transform:translate(180px,88px);}62%{transform:translate(420px,88px);}68%{transform:translate(420px,88px);}82%{transform:translate(180px,44px) ;}94%{opacity:1;}100%{transform:translate(0,44px);opacity:0;}}
+@keyframes ca-hit{0%,55%{transform:translate(0,0);opacity:0;}59%{opacity:1;}72%{transform:translate(180px,0);}78%{transform:translate(180px,0);}92%{transform:translate(0,26px);opacity:1;}100%{transform:translate(0,26px);opacity:0;}}
+.ca-miss{animation:ca-miss 9s linear infinite;}
+.ca-hit{animation:ca-hit 9s linear infinite;}
+/* stampede: many dots converge */
+@keyframes stam{0%{transform:translate(0,0);opacity:0;}10%{opacity:1;}70%{transform:translate(300px,var(--dy));opacity:1;}100%{transform:translate(300px,var(--dy));opacity:0;}}
+.stam{animation:stam 3.5s linear infinite;}
+
+/* ============ TECHNICAL FAMILY RE-SKIN (Fraunces · IBM Plex Sans · JetBrains Mono) ============ */
+:root{
+  --display:'Fraunces','Times New Roman',serif;
+  --body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;
+  --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+}
+body{font-family:var(--body);}
+.cover-volnum,.cover-title,h2,h3,.scenario h3,.worked h3,.kpi .k-num,.stage .s-num,.glossary dt{font-family:var(--display);}
+.cover-title{font-weight:400;letter-spacing:-0.005em;}
+.cover-volnum{font-weight:400;}
+h2,h3{font-weight:500;}
+.cover-subtitle{font-family:var(--display);font-style:italic;font-weight:400;}
+.lead{font-family:var(--display);font-style:italic;color:var(--slate);}
+.cover-series,.cover-vol-badge,.cover-meta .k,.cover-foot,.sec-eyebrow,h4,
+.callout .c-label,.anim-frame .a-title,.anim-badge,nav.toc .toc-title,
+nav.toc a .n,.scenario .sc-tag,.worked .w-label,.xref,.ref-block .r-src,
+.ref-block .r-url,th,thead th,td .mono,.math{font-family:var(--mono);}
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="cover-top">
+    <div class="cover-series">Self-Learning Primer Series &middot; System Design</div>
+    <div class="cover-vol-badge">Volume 04 &middot; of 14</div>
+  </div>
+  <div class="cover-mid">
+    <div class="cover-volnum">04</div>
+    <div class="cover-title">Caching &amp; Content Delivery</div>
+    <div class="cover-subtitle">Making reads cheap &mdash; patterns, invalidation, and the failure modes of speed</div>
+    <p class="cover-lead">The latency ladder said memory beats disk a thousandfold and nearness beats distance always; caching is the discipline of exploiting both on purpose. This volume covers the patterns (cache-aside to write-behind), the genuinely hard part (invalidation and TTLs), eviction, topologies from in-process to global CDN &mdash; and the pathologies: stampedes, hot keys, and avalanches, where the cure for slowness becomes the cause of the outage.</p>
+    <div class="cover-throughline">Every design is a trade-off made explicit &mdash; scale nothing you can't observe, fail nothing you can't recover, and automate nothing you can't govern.</div>
+  </div>
+  <div>
+    <div class="cover-meta">
+      <div><div class="k">Volume</div><div class="v">04 of 14</div></div>
+      <div><div class="k">Domain</div><div class="v">System Design</div></div>
+      <div><div class="k">Audience</div><div class="v">Consultants &amp; Architects</div></div>
+      <div><div class="k">Version</div><div class="v">1.0 &middot; Jul 2026</div></div>
+      <div><div class="k">Reading Time</div><div class="v">~50 minutes</div></div>
+    </div>
+    <div class="cover-foot"><span>Self-Learning Primer Series</span><span>Scroll to begin &darr;</span></div>
+  </div>
+</div>
+
+<div class="grid">
+<nav class="toc">
+  <div class="toc-title">Contents</div>
+  <a href="#s01"><span class="n">01</span>Why Caching Exists</a>
+  <a href="#s02"><span class="n">02</span>The Cache Patterns</a>
+  <a href="#s03"><span class="n">03</span>Invalidation &amp; TTLs</a>
+  <a href="#s04"><span class="n">04</span>Eviction Policies</a>
+  <a href="#s05"><span class="n">05</span>Topologies &mdash; Local to Global</a>
+  <a href="#s06"><span class="n">06</span>Failure Modes of Speed</a>
+  <a href="#s07"><span class="n">07</span>What Not to Cache</a>
+  <a href="#s08"><span class="n">08</span>Worked Example A &middot; Watchlist Cache</a>
+  <a href="#s09"><span class="n">09</span>Worked Example B &middot; Risk Profile Cache</a>
+  <a href="#s10"><span class="n">10</span>Worked Example C &middot; The Stampede</a>
+  <a href="#s11"><span class="n">11</span>The Consultant's Lens</a>
+  <a href="#s12"><span class="n">12</span>Glossary</a>
+  <a href="#s13"><span class="n">13</span>References &amp; Reading Order</a>
+</nav>
+
+<main>
+
+<section id="s01">
+  <div class="sec-eyebrow">Section 01</div>
+  <h2>Why Caching Exists</h2>
+  <p class="lead">A cache is a smaller, faster store holding copies of data whose truth lives elsewhere. It exists because of two permanent asymmetries: memory is ~1,000&times; faster than durable storage, and most workloads are wildly skewed &mdash; a small fraction of keys receives most of the reads.</p>
+  <ul>
+    <li><strong>The skew is the opportunity.</strong> Zipf-shaped access (hot customers, hot reference data, hot list entries) means a cache holding 1&ndash;5% of the data can absorb 80&ndash;95% of the reads. Hit rate, not size, is the design number.</li>
+    <li><strong>The copy is the cost.</strong> Every cache entry is a fact that can go stale. All of caching's difficulty is managing the gap between the copy and the truth &mdash; Section 03's subject, and the reason "just add a cache" is never just.</li>
+    <li><strong>Caches change failure math.</strong> A dependency that absorbs 90% of reads becomes, on the day it dies, a 10&times; load surge on the database behind it &mdash; Section 06's avalanche. A cache is a load-bearing component wearing a performance-feature costume.</li>
+  </ul>
+  <div class="callout key">
+    <div class="c-label">Why this matters in financial services</div>
+    The highest-QPS lookups in a bank are risk-relevant reference reads: sanctions list entries, customer risk tiers, limits, product parameters &mdash; consulted on every transaction. Caching them is unavoidable; caching them <em>without a stated freshness bound</em> converts a performance choice into an unmanaged compliance exposure. This volume's refrain: every cache in a decision path carries a freshness SLA.
+  </div>
+</section>
+
+<section id="s02">
+  <div class="sec-eyebrow">Section 02</div>
+  <h2>The Cache Patterns <span class="anim-badge">Animated</span></h2>
+  <p class="lead">Four patterns cover practice. They differ on one axis: who is responsible for keeping the cache and the source of truth in step &mdash; the application, or the cache itself.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">Cache-Aside: Miss, Fill, Hit</div>
+    <div class="a-sub">First request misses, fetches from the database, and populates the cache; the second request is served from memory.</div>
+    <svg viewBox="0 0 860 230" xmlns="http://www.w3.org/2000/svg" aria-label="Animated cache-aside pattern showing miss then hit">
+      <line x1="150" y1="70" x2="330" y2="70" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="370" y1="100" x2="370" y2="150" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="410" y1="158" x2="570" y2="158" stroke="#D6DCEA" stroke-width="2"/>
+      <g><rect x="60" y="42" width="90" height="56" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1.5"/>
+      <text x="105" y="66" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">APP</text>
+      <text x="105" y="82" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">read customer 42</text></g>
+      <g class="node-live"><rect x="330" y="42" width="80" height="56" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/>
+      <text x="370" y="66" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">CACHE</text>
+      <text x="370" y="82" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">memory</text></g>
+      <g><rect x="570" y="130" width="90" height="56" fill="#404040"/>
+      <text x="615" y="154" font-family="Arial" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle">DB</text>
+      <text x="615" y="170" font-family="Arial" font-size="9" fill="#A7A9AC" text-anchor="middle">truth</text></g>
+      <g class="ca-miss"><circle cx="150" cy="62" r="6" fill="#6D6E71"/></g>
+      <g class="ca-hit"><circle cx="150" cy="56" r="6" fill="#007CC3"/></g>
+      <text x="60" y="130" font-family="Arial" font-size="10" fill="#6D6E71">grey = miss path (app &rarr; cache &rarr; db &rarr; fill &rarr; return)</text>
+      <text x="60" y="148" font-family="Arial" font-size="10" fill="#007CC3">blue = hit path (app &rarr; cache &rarr; return)</text>
+    </svg>
+    <div class="a-caption">Cache-aside leaves the application in charge: it checks, fetches, fills, and later invalidates. Simple, explicit, and the default &mdash; but every consumer must implement it correctly.</div>
+  </div>
+
+  <table>
+    <tr><th>Pattern</th><th>Read path</th><th>Write path</th><th>Trade</th></tr>
+    <tr><td><strong>Cache-aside</strong></td><td>App checks cache; on miss reads DB and fills</td><td>App writes DB, invalidates (or updates) cache</td><td>Simple, universal; correctness distributed across every caller</td></tr>
+    <tr><td><strong>Read-through</strong></td><td>Cache itself loads from DB on miss</td><td>&mdash;</td><td>Centralized fill logic; cache becomes a dependency with opinions</td></tr>
+    <tr><td><strong>Write-through</strong></td><td>&mdash;</td><td>Write goes to cache, which writes DB synchronously</td><td>Cache never stale for written keys; write latency includes both</td></tr>
+    <tr><td><strong>Write-behind</strong></td><td>&mdash;</td><td>Write to cache, flushed to DB asynchronously</td><td>Fast writes, batched IO; a crash can lose acknowledged writes &mdash; rarely acceptable where money moves</td></tr>
+  </table>
+  <p><strong>Default guidance:</strong> cache-aside with explicit invalidation for application data; read-through where a platform team can own fill logic centrally; write-through for small hot reference sets; write-behind only where loss tolerance is documented and signed (analytics counters, yes; balances, never).</p>
+</section>
+
+<section id="s03">
+  <div class="sec-eyebrow">Section 03</div>
+  <h2>Invalidation &amp; TTLs</h2>
+  <p class="lead">The famous hard problem. A cache entry is wrong the moment its source changes; invalidation strategy is how long you tolerate the lie and how you end it.</p>
+  <table class="neutral">
+    <tr><th>Strategy</th><th>Mechanism</th><th>Staleness bound</th><th>Cost</th></tr>
+    <tr><td><strong>TTL only</strong></td><td>Entries expire after a fixed lifetime</td><td>= TTL (worst case)</td><td>Trivial; refetch load proportional to churn</td></tr>
+    <tr><td><strong>Explicit invalidation</strong></td><td>Writers delete/update affected keys</td><td>Near zero &mdash; if every write path complies</td><td>Correctness coupled to code discipline; misses are silent</td></tr>
+    <tr><td><strong>Event-driven invalidation</strong></td><td>Change events from the source stream drive deletes <span class="xref">Vol 05</span></td><td>Seconds &mdash; propagation delay</td><td>Infrastructure; decouples writers from cache knowledge</td></tr>
+    <tr><td><strong>Versioned keys</strong></td><td>Key embeds a version; writes publish a new version</td><td>Zero for new readers</td><td>Old versions linger until evicted; needs a version source</td></tr>
+  </table>
+  <ul>
+    <li><strong>Belt and braces is the norm:</strong> event-driven or explicit invalidation for promptness, plus a TTL as the backstop that bounds the damage of any missed invalidation. A cache with invalidation and no TTL trusts every future code path forever.</li>
+    <li><strong>Set the TTL from the freshness requirement, not from folklore.</strong> Vol 01's discipline: who is harmed by staleness, and after how long? Sanctions state: minutes at most, event-driven, with the refresh SLA documented (Section 08). Product catalogue: hours. FX indicative rates: seconds. Same mechanism, three different numbers, all written down.</li>
+    <li><strong>Jitter the TTLs.</strong> A thousand entries cached together expire together &mdash; a synchronized refetch spike (Section 06). Add &plusmn;10&ndash;20% randomness routinely.</li>
+  </ul>
+</section>
+
+<section id="s04">
+  <div class="sec-eyebrow">Section 04</div>
+  <h2>Eviction Policies</h2>
+  <p class="lead">Caches are finite; eviction decides what dies when space runs out. The policy matters less than knowing the cache's hit rate and whether the working set actually fits.</p>
+  <ul>
+    <li><strong>LRU (least recently used)</strong> &mdash; the default; matches temporal locality. Weakness: one bulk scan (an export, a rescreen) can flush the entire hot set. Variants (segmented LRU, LRU-K) resist scan pollution.</li>
+    <li><strong>LFU (least frequently used)</strong> &mdash; protects persistently hot keys against bursts; slower to adapt when popularity shifts. Modern hybrids (TinyLFU-class admission) combine recency and frequency and are the practical state of the art in library caches.</li>
+    <li><strong>TTL-based expiry</strong> is freshness control, not capacity control &mdash; you generally run both.</li>
+    <li><strong>The sizing question outranks the policy question:</strong> measure the working set (unique hot keys &times; entry size). If it fits, eviction is a corner case; if it doesn't, no policy rescues the hit rate &mdash; and Vol 01 arithmetic on entry counts is a ten-minute exercise.</li>
+  </ul>
+</section>
+
+<section id="s05">
+  <div class="sec-eyebrow">Section 05</div>
+  <h2>Topologies &mdash; Local to Global</h2>
+  <p class="lead">Where the cache lives determines its speed, its consistency behaviour, and its blast radius. Estates typically layer several.</p>
+  <table>
+    <tr><th>Topology</th><th>Latency</th><th>Coherence across instances</th><th>Use</th></tr>
+    <tr><td><strong>In-process (per instance)</strong></td><td>~100 ns</td><td>None &mdash; each instance has its own view</td><td>Hot immutable/reference data; tiny working sets</td></tr>
+    <tr><td><strong>Distributed cache tier</strong> (Redis-class)</td><td>~0.5&ndash;1 ms (one network hop)</td><td>Shared &mdash; one view for all instances</td><td>The workhorse: sessions, profiles, computed results</td></tr>
+    <tr><td><strong>Tiered (L1 in-process + L2 distributed)</strong></td><td>ns on L1 hit</td><td>L1s drift; invalidation must broadcast</td><td>Extreme read rates on semi-stable data</td></tr>
+    <tr><td><strong>CDN / edge</strong> (Vol 02)</td><td>Client-local</td><td>Per-PoP; purge APIs propagate in seconds</td><td>Public content and cacheable API responses by geography</td></tr>
+  </table>
+  <p>Distributed cache tiers shard by consistent hashing (Vol 02) &mdash; which is why one hot key can still saturate one cache node (Section 06), and why cluster resizing is a non-event when virtual nodes were configured and a re-sharding project when they weren't. Replication of the cache tier itself is an availability decision: losing a cache should be a latency event, never a correctness event &mdash; if it's a correctness event, the cache had quietly become a database (Section 07).</p>
+</section>
+
+<section id="s06">
+  <div class="sec-eyebrow">Section 06</div>
+  <h2>Failure Modes of Speed <span class="anim-badge">Animated</span></h2>
+  <p class="lead">Caching's pathologies share one shape: correlated behaviour. Many clients, one moment, one target. Name them and the defences become obvious.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">Cache Stampede</div>
+    <div class="a-sub">A hot key expires; every concurrent request misses at once and charges the database together.</div>
+    <svg viewBox="0 0 860 210" xmlns="http://www.w3.org/2000/svg" aria-label="Animated cache stampede with many requests converging on the database">
+      <g><rect x="60" y="20" width="110" height="34" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1"/><text x="115" y="42" font-family="Arial" font-size="10" fill="#404040" text-anchor="middle">req 1</text></g>
+      <g><rect x="60" y="62" width="110" height="34" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1"/><text x="115" y="84" font-family="Arial" font-size="10" fill="#404040" text-anchor="middle">req 2</text></g>
+      <g><rect x="60" y="104" width="110" height="34" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1"/><text x="115" y="126" font-family="Arial" font-size="10" fill="#404040" text-anchor="middle">req 3</text></g>
+      <g><rect x="60" y="146" width="110" height="34" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1"/><text x="115" y="168" font-family="Arial" font-size="10" fill="#404040" text-anchor="middle">req N &hellip;</text></g>
+      <g><rect x="380" y="80" width="120" height="50" fill="#E6F2FA" stroke="#A7A9AC" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <text x="440" y="101" font-family="Arial" font-size="10.5" font-weight="bold" fill="#6D6E71" text-anchor="middle">CACHE</text>
+      <text x="440" y="117" font-family="Arial" font-size="9" fill="#C0392B" text-anchor="middle">key expired &mdash; all miss</text></g>
+      <g><rect x="640" y="72" width="110" height="66" fill="#404040"/>
+      <text x="695" y="99" font-family="Arial" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle">DB</text>
+      <text x="695" y="116" font-family="Arial" font-size="9" fill="#E67E22" text-anchor="middle">N&times; identical load</text></g>
+      <g class="stam" style="--dy:16px"><circle cx="180" cy="37" r="5" fill="#6D6E71"/></g>
+      <g class="stam" style="--dy:0px;animation-delay:.25s"><circle cx="180" cy="79" r="5" fill="#6D6E71"/></g>
+      <g class="stam" style="--dy:-16px;animation-delay:.5s"><circle cx="180" cy="121" r="5" fill="#6D6E71"/></g>
+      <g class="stam" style="--dy:-32px;animation-delay:.75s"><circle cx="180" cy="163" r="5" fill="#6D6E71"/></g>
+      <line x1="500" y1="105" x2="640" y2="105" stroke="#D6DCEA" stroke-width="2"/>
+    </svg>
+    <div class="a-caption">Defences: per-key single-flight locks (one fetcher, everyone else waits on the result), stale-while-revalidate (serve the old value while one request refreshes), and TTL jitter so hot keys never expire in unison. Amber marks load stress semantically.</div>
+  </div>
+
+  <table>
+    <tr><th>Pathology</th><th>Shape</th><th>Defence</th></tr>
+    <tr><td><strong>Stampede</strong> (thundering herd)</td><td>Hot key expires &rarr; concurrent misses hammer the source</td><td>Single-flight locks, stale-while-revalidate, jittered TTLs, background refresh of known-hot keys</td></tr>
+    <tr><td><strong>Penetration</strong></td><td>Queries for keys that don't exist bypass the cache every time</td><td>Cache negative results (short TTL); bloom-filter admission for hostile patterns</td></tr>
+    <tr><td><strong>Avalanche</strong></td><td>Cache tier restarts cold / mass expiry &rarr; source sees full load</td><td>Warm-up on deploy, persistent cache snapshots, load-shed &amp; degrade plans <span class="xref">Vol 08</span></td></tr>
+    <tr><td><strong>Hot key</strong></td><td>One key's traffic saturates its cache shard</td><td>L1 replication of the key, key splitting, request coalescing</td></tr>
+    <tr><td><strong>Inconsistency window</strong></td><td>Write-then-read races leave stale value re-cached</td><td>Delete-then-write ordering care, short TTLs as backstop, versioned keys</td></tr>
+  </table>
+</section>
+
+<section id="s07">
+  <div class="sec-eyebrow">Section 07</div>
+  <h2>What Not to Cache</h2>
+  <p class="lead">Discipline is knowing where the pattern stops.</p>
+  <ul>
+    <li><strong>Don't cache the answer to "may this transaction proceed?"</strong> Authorization decisions, sanctions verdicts, limit checks &mdash; cache their <em>inputs</em> with stated freshness if you must, never the decisions themselves.</li>
+    <li><strong>Don't let the cache become the database.</strong> If losing the cache loses data or correctness (write-behind without durability, "temporary" state that grew roots), you are running an unreplicated in-memory database without meaning to.</li>
+    <li><strong>Don't cache per-user data in shared scopes.</strong> The classic breach pattern: a user-specific response cached under a non-user-specific key at gateway or CDN. Every cache layer needs an explicit answer to "what is the key, and does it include everything the response varies on?"</li>
+    <li><strong>Don't cache what you can't invalidate.</strong> If no signal exists for a data change, the TTL <em>is</em> the freshness SLA &mdash; either that is acceptable and documented, or the data doesn't belong in a cache.</li>
+  </ul>
+</section>
+
+<section id="s08">
+  <div class="sec-eyebrow">Section 08</div>
+  <h2>Worked Example A &middot; The Watchlist Cache</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Reference Data</span>
+    <h3>The brief</h3>
+    <p>Vol 02's screening service checks names against sanctions lists on every payment (600/s peak). The list source updates several times daily; regulator expectation: new designations effective across screening within a defined window (the firm's policy: 1 hour). Design the caching.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Freshness requirement first (Vol 01 discipline).</strong> The binding number is the 1-hour effectiveness window &mdash; a compliance SLA, not a performance preference. Every design choice traces to it.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Topology: tiered, deliberately.</strong> The matching index (list entries, compiled) is loaded in-process per screening instance (L1) &mdash; matching at 600/s cannot afford a network hop per candidate. A distributed tier (L2) holds the compiled index versions; the DB of record holds raw lists.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Invalidation: versioned keys, event-driven (Section 03).</strong> List update &rarr; pipeline compiles index v(N+1) into L2 &rarr; publishes a version event &rarr; instances hot-swap to v(N+1) atomically. No per-entry invalidation; the unit of freshness is the whole list version. Effectiveness time = compile + propagate &asymp; minutes, comfortably inside the hour.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>The backstop and the proof.</strong> Instances refuse to serve on an index older than 90 minutes (fail-closed beats stale-open for sanctions); version served is stamped on every screening result &mdash; the audit answer to "which list was in force for this payment?" is a field, not a forensic project.</div></div>
+    <div class="w-step"><div class="n">5</div><div class="t"><strong>Vol 02 tie-in honoured.</strong> Readiness probes report index version and load state, so the LB never routes to an instance mid-swap &mdash; the honest health check, extended.</div></div>
+  </div>
+</section>
+
+<section id="s09">
+  <div class="sec-eyebrow">Section 09</div>
+  <h2>Worked Example B &middot; The Risk Profile Cache</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Decision-Path Data</span>
+    <h3>The brief</h3>
+    <p>Vol 01's KYC platform serves customer risk ratings: strong reads on the decision path, eventually-consistent replicas for analytics (&le;5 min). The decisioning read path now needs to absorb 10&times; growth without 10&times; database. Where does caching fit &mdash; if anywhere?</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>State the conflict honestly.</strong> Vol 01 promised read-your-writes on the decision path; a cached rating is by definition a potentially stale rating. Naive caching would silently unwind a signed consistency decision.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Resolve it with write-through + event invalidation.</strong> Rating changes are low-volume, high-consequence. The rating service writes DB and cache in the same code path (write-through), and rating-change events also broadcast invalidation as the belt-and-braces layer. Staleness window collapses to the propagation of an event the platform already emits.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Quantify the residual risk.</strong> Failure alignment analysis: the dangerous case is cache updated &rarr; DB write fails (cache ahead of truth). Ordering fix: DB commit first, then cache set keyed to the committed version; a version check on read rejects regressions. Residual window: milliseconds, documented.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Scope the cache to the read that scales.</strong> Only <span style="font-family:var(--mono);">rating(customer_id) &rarr; {tier, version, as_of}</span> is cached &mdash; a small, versioned fact. Full profiles stay on the database; the 10&times; growth was in decisions, not profile edits. Working-set arithmetic: 40M entries &times; ~100 B &asymp; 4 GB &mdash; fits in one modest cache tier, replicated.</div></div>
+    <div class="w-step"><div class="n">5</div><div class="t"><strong>The sign-off artefact.</strong> One page: what is cached, key structure, freshness bound (event-driven, ms-scale; TTL backstop 10 min), failure ordering, and the compliance statement that decision reads remain effectively read-your-writes. The cache is now a governed component, not an optimization rumor.</div></div>
+  </div>
+</section>
+
+<section id="s10">
+  <div class="sec-eyebrow">Section 10</div>
+  <h2>Worked Example C &middot; Anatomy of a Stampede</h2>
+  <div class="scenario adv">
+    <span class="sc-tag">Scenario &middot; Incident</span>
+    <h3>The brief</h3>
+    <p>Post-incident review: at 09:00 on list-update day, the screening estate's L2 cache was flushed by an operational script "to force the new list". Database load spiked 40&times;; screening p99 breached for 25 minutes; payments queued. Reconstruct the mechanics and re-design so the class of incident is impossible.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Mechanics.</strong> Full flush = avalanche (every key cold) at the day's traffic peak; identical hot keys then stampeded &mdash; hundreds of concurrent misses per key charging the DB together. Two named pathologies (Section 06), stacked, self-inflicted.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Kill the operational cause.</strong> The flush existed because invalidation wasn't trusted. Adopting Example A's versioned-swap design removes the motive: new list = new version key; old entries die by eviction, never by flush. The dangerous script is deleted, not documented.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Make the residual class survivable.</strong> Single-flight per key (one loader; concurrent requests await its result) caps identical-query concurrency at 1. Stale-while-revalidate serves the previous value during refresh &mdash; for screening inputs this is governed by the 90-minute fail-closed bound, so staleness stays inside policy.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Protect the floor.</strong> DB-side concurrency limiter (max in-flight identical reference queries) plus load-shedding order agreed in advance: analytics reads shed first, decision path last <span class="xref">Vol 08</span>. The 40&times; spike becomes structurally impossible to transmit.</div></div>
+    <div class="w-step"><div class="n">5</div><div class="t"><strong>Verify by rehearsal.</strong> A game-day exercise cold-starts one cache node under synthetic peak &mdash; the only credible proof. Observability additions (hit rate, per-key miss concurrency, source QPS) make the next anomaly visible in minutes <span class="xref">Vol 09</span>.</div></div>
+  </div>
+</section>
+
+<section id="s11">
+  <div class="sec-eyebrow">Section 11</div>
+  <h2>The Consultant's Lens</h2>
+  <p class="lead">Five questions that reveal whether an estate's caching is engineered or accreted.</p>
+  <table>
+    <tr><th>#</th><th>The question</th><th>What it exposes</th></tr>
+    <tr><td>1</td><td>"List your caches. For each: what's the freshness bound, and where is it written?"</td><td>Governed copies vs. unmanaged staleness in decision paths</td></tr>
+    <tr><td>2</td><td>"What's the hit rate, and what happens to the database if it goes to zero right now?"</td><td>Avalanche exposure; whether the cache is load-bearing without a failure plan</td></tr>
+    <tr><td>3</td><td>"How does a source change reach the cache &mdash; and what's the backstop if that path fails?"</td><td>Invalidation design; the missing TTL that trusts all future code</td></tr>
+    <tr><td>4</td><td>"Which cached values feed decisions about money or risk?"</td><td>The compliance surface of caching &mdash; usually undiscovered</td></tr>
+    <tr><td>5</td><td>"What's the cache key, and everything the response varies on?"</td><td>The shared-scope leak that becomes a data incident</td></tr>
+  </table>
+</section>
+
+<section id="s12">
+  <div class="sec-eyebrow">Section 12</div>
+  <h2>Glossary</h2>
+  <dl class="glossary">
+    <dt>Avalanche</dt><dd>Mass cold-start or synchronized expiry exposing the source to full unmitigated load.</dd>
+    <dt>Cache-aside</dt><dd>Pattern where the application checks the cache, fetches from source on miss, and fills; invalidation is the writer's job.</dd>
+    <dt>Hit rate</dt><dd>Fraction of reads served from cache; the design number that sizing and key design exist to maximize.</dd>
+    <dt>Hot key</dt><dd>A single key whose traffic saturates its cache shard; mitigated by replication, splitting, or coalescing.</dd>
+    <dt>Negative caching</dt><dd>Caching "not found" results (short TTL) to defeat penetration by nonexistent keys.</dd>
+    <dt>Penetration</dt><dd>Repeated queries for keys absent from cache and source, bypassing the cache's protection entirely.</dd>
+    <dt>Single-flight</dt><dd>Per-key lock ensuring one concurrent loader per key; other requests await its result.</dd>
+    <dt>Stale-while-revalidate</dt><dd>Serving the expired value while one background request refreshes it &mdash; trading bounded staleness for stampede immunity.</dd>
+    <dt>Stampede / thundering herd</dt><dd>Concurrent misses on a just-expired hot key charging the source simultaneously.</dd>
+    <dt>TTL (+ jitter)</dt><dd>Time-to-live: an entry's maximum age; randomized to prevent synchronized expiry.</dd>
+    <dt>Versioned keys</dt><dd>Embedding a version in the cache key so updates publish new keys atomically; the unit of invalidation becomes the version.</dd>
+    <dt>Working set</dt><dd>The set of keys actually hot at a given time; if it fits in memory, eviction policy is a footnote.</dd>
+    <dt>Write-through / write-behind</dt><dd>Writes applied to cache and source synchronously (safe, slower) vs. asynchronously (fast, lossy on crash).</dd>
+  </dl>
+</section>
+
+<section id="s13">
+  <div class="sec-eyebrow">Section 13</div>
+  <h2>References &amp; Reading Order</h2>
+  <p class="lead">Order: 1&ndash;2 for foundations, 3&ndash;5 for production patterns and pathologies, 6&ndash;7 for edge caching.</p>
+  <div class="ref-block"><span class="r-num">01</span><span class="r-src">Kleppmann &middot; O'Reilly</span><div class="r-title">Designing Data-Intensive Applications &mdash; caching within the storage &amp; retrieval chapters</div><div class="r-url">dataintensive.net</div></div>
+  <div class="ref-block"><span class="r-num">02</span><span class="r-src">Redis Docs</span><div class="r-title">Caching Patterns, Eviction Policies, and Cluster Specification</div><div class="r-url">redis.io/docs/latest/develop</div></div>
+  <div class="ref-block"><span class="r-num">03</span><span class="r-src">Nishtala et al. &middot; Facebook</span><div class="r-title">Scaling Memcache at Facebook &mdash; leases, stampedes, and invalidation at extreme scale</div><div class="r-url">usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf</div></div>
+  <div class="ref-block"><span class="r-num">04</span><span class="r-src">AWS Builders' Library</span><div class="r-title">Caching Challenges and Strategies</div><div class="r-url">aws.amazon.com/builders-library/caching-challenges-and-strategies</div></div>
+  <div class="ref-block"><span class="r-num">05</span><span class="r-src">Einziger et al.</span><div class="r-title">TinyLFU: A Highly Efficient Cache Admission Policy (the modern eviction baseline)</div><div class="r-url">arxiv.org/abs/1512.00727</div></div>
+  <div class="ref-block"><span class="r-num">06</span><span class="r-src">IETF</span><div class="r-title">RFC 9111 &mdash; HTTP Caching (cache-control semantics, the contract CDNs obey)</div><div class="r-url">rfc-editor.org/rfc/rfc9111</div></div>
+  <div class="ref-block"><span class="r-num">07</span><span class="r-src">Cloudflare / Fastly Docs</span><div class="r-title">Edge caching, purge propagation, and stale-while-revalidate at the CDN layer</div><div class="r-url">developers.cloudflare.com/cache</div></div>
+  <div class="callout" style="margin-top:20px;">
+    <div class="c-label">Next in the series</div>
+    <strong>Volume 05 &middot; Messaging &amp; Streaming</strong> &mdash; how work moves without waiting: queues vs logs, delivery guarantees, ordering and partitions, consumer groups, backpressure, dead letters, and the event-driven patterns (outbox, event sourcing, CQRS) the last three volumes kept promising.
+  </div>
+</section>
+
+<div style="border-top:1px solid var(--rule);padding-top:18px;margin-top:40px;font-size:11px;color:var(--slate);letter-spacing:2px;text-transform:uppercase;">
+  System Design Series &middot; Vol 04 of 14 &middot; Caching &amp; Content Delivery
+</div>
+
+</main>
+</div>
+<footer style="background:#182534;color:#A7A9AC;padding:26px 40px;font-size:12px;letter-spacing:1px;text-align:center;font-family:var(--mono,'JetBrains Mono',monospace);">Infosys Consulting&nbsp;·&nbsp;System Design Series&nbsp;·&nbsp;Vol. 04 of 14 — Caching &amp; Content Delivery&nbsp;·&nbsp;<a href="index.html" style="color:#3699DA;text-decoration:none;">Series index →</a></footer>
+</body>
+</html>

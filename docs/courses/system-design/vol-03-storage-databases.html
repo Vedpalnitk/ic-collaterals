@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>System Design Series · Vol 03 · Storage & Databases</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&family=IBM+Plex+Sans:ital,wght@0,300..700;1,300..700&family=JetBrains+Mono:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --deep-blue:#182534; --blue:#007CC3; --lt-blue:#3699DA; --pavement:#404040;
+  --stone:#A7A9AC; --slate:#6D6E71; --tint-blue:#E6F2FA; --tint-stone:#F0F0F1;
+  --rule:#D6DCEA; --white:#FFFFFF;
+  --sev-high:#C0392B; --sev-med:#E67E22; --sev-low:#27AE60;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:Arial,Helvetica,sans-serif;color:var(--pavement);background:var(--white);font-size:15px;line-height:1.65;}
+
+/* ============ COVER PAGE ============ */
+.cover{min-height:100vh;background:var(--deep-blue);color:var(--white);display:flex;flex-direction:column;justify-content:space-between;padding:56px 72px;page-break-after:always;}
+.cover-top{display:flex;justify-content:space-between;align-items:flex-start;}
+.cover-series{font-size:12px;letter-spacing:4px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;}
+.cover-vol-badge{font-size:12px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;}
+.cover-mid{margin:40px 0;}
+.cover-volnum{font-size:110px;font-weight:bold;color:var(--lt-blue);line-height:1;opacity:.9;}
+.cover-title{font-size:64px;font-weight:bold;line-height:1.08;margin:18px 0 14px;max-width:900px;}
+.cover-subtitle{font-size:22px;color:var(--lt-blue);font-weight:bold;margin-bottom:22px;}
+.cover-lead{font-size:16px;color:#c9d3dc;max-width:760px;line-height:1.7;}
+.cover-throughline{margin-top:26px;padding:16px 22px;border-left:4px solid var(--lt-blue);background:rgba(54,153,218,.08);max-width:760px;font-size:15px;font-style:italic;color:#dbe6ef;}
+.cover-meta{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);margin-top:44px;}
+.cover-meta div{background:var(--deep-blue);padding:16px 18px;}
+.cover-meta .k{font-size:10px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;margin-bottom:6px;}
+.cover-meta .v{font-size:14px;font-weight:bold;color:var(--white);}
+.cover-foot{display:flex;justify-content:space-between;align-items:center;margin-top:40px;font-size:12px;color:var(--stone);letter-spacing:2px;text-transform:uppercase;}
+
+/* ============ LAYOUT GRID ============ */
+.grid{display:grid;grid-template-columns:280px 1fr;min-height:100vh;}
+nav.toc{background:var(--deep-blue);color:var(--white);padding:36px 0;position:sticky;top:0;height:100vh;overflow-y:auto;}
+nav.toc .toc-title{padding:0 26px 14px;font-size:11px;letter-spacing:3px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:12px;}
+nav.toc a{display:block;padding:7px 26px;color:#c9d3dc;text-decoration:none;font-size:12.5px;line-height:1.4;border-left:3px solid transparent;}
+nav.toc a:hover{background:rgba(54,153,218,.14);color:var(--white);border-left-color:var(--lt-blue);}
+nav.toc a .n{color:var(--lt-blue);font-weight:bold;margin-right:8px;}
+main{padding:56px 64px 80px;max-width:1060px;}
+
+/* ============ SECTION STRUCTURE ============ */
+section{margin-bottom:64px;}
+.sec-eyebrow{font-size:11px;letter-spacing:4px;color:var(--blue);text-transform:uppercase;font-weight:bold;margin-bottom:8px;}
+h2{font-size:30px;color:var(--pavement);margin-bottom:14px;line-height:1.2;}
+h3{font-size:19px;color:var(--pavement);margin:26px 0 10px;}
+h4{font-size:15px;color:var(--blue);margin:20px 0 8px;text-transform:uppercase;letter-spacing:1px;}
+p{margin-bottom:13px;max-width:860px;}
+strong{color:var(--pavement);}
+em{color:var(--slate);}
+ul,ol{margin:0 0 14px 24px;max-width:840px;}
+li{margin-bottom:7px;}
+.lead{font-size:17px;color:var(--slate);line-height:1.7;max-width:860px;margin-bottom:20px;}
+
+/* ============ COMPONENTS ============ */
+.callout{border-left:4px solid var(--blue);background:var(--tint-blue);padding:16px 20px;margin:18px 0;max-width:860px;}
+.callout .c-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:6px;}
+.callout.warn{border-left-color:var(--sev-med);background:#FDF3E7;}
+.callout.warn .c-label{color:var(--sev-med);}
+.callout.key{border-left-color:var(--deep-blue);background:var(--tint-stone);}
+.callout.key .c-label{color:var(--deep-blue);}
+
+.xref{display:inline-block;background:var(--tint-blue);color:var(--blue);font-size:11px;font-weight:bold;letter-spacing:1px;padding:2px 10px;border:1px solid var(--lt-blue);border-radius:10px;white-space:nowrap;}
+
+table{border-collapse:collapse;width:100%;max-width:900px;margin:16px 0 22px;font-size:13.5px;}
+th{background:var(--pavement);color:var(--white);text-align:left;padding:10px 14px;font-size:11px;letter-spacing:2px;text-transform:uppercase;}
+td{padding:10px 14px;border:1px solid var(--rule);vertical-align:top;}
+tr:nth-child(even) td{background:var(--tint-blue);}
+table.neutral tr:nth-child(even) td{background:var(--tint-stone);}
+td .mono{font-family:var(--mono);font-size:12.5px;color:var(--deep-blue);font-weight:bold;}
+
+.stage-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0;}
+.stage{background:var(--tint-stone);border-top:4px solid var(--lt-blue);padding:14px;font-size:12.5px;}
+.stage .s-num{font-size:22px;font-weight:bold;color:var(--lt-blue);font-style:italic;}
+.stage .s-title{font-weight:bold;margin:6px 0 6px;color:var(--pavement);font-size:13px;}
+
+.scenario{border:1px solid var(--rule);border-left:6px solid var(--blue);padding:20px 24px;margin:22px 0;max-width:900px;background:var(--white);}
+.scenario.adv{border-left-color:var(--deep-blue);}
+.scenario .sc-tag{display:inline-block;font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);padding:3px 12px;margin-bottom:10px;}
+.scenario.adv .sc-tag{background:var(--deep-blue);}
+.scenario h3{margin-top:4px;}
+
+.worked{background:var(--tint-stone);border:1px solid var(--rule);padding:26px 30px;margin:24px 0;max-width:920px;}
+.worked .w-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);display:inline-block;padding:4px 14px;margin-bottom:14px;}
+.worked .w-step{display:flex;gap:16px;margin-bottom:14px;}
+.worked .w-step .n{flex:0 0 34px;height:34px;border-radius:50%;background:var(--blue);color:var(--white);font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.worked .w-step .t{flex:1;font-size:14px;}
+.math{font-family:var(--mono);background:var(--white);border:1px solid var(--rule);padding:12px 16px;font-size:13px;color:var(--deep-blue);margin:10px 0;display:block;overflow-x:auto;}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0;max-width:920px;}
+.kpi{background:var(--white);border:1px solid var(--rule);border-top:4px solid var(--blue);padding:16px;}
+.kpi .k-num{font-size:30px;font-weight:bold;color:var(--blue);line-height:1.1;}
+.kpi .k-cap{font-size:11.5px;color:var(--slate);margin-top:6px;line-height:1.4;}
+
+.glossary dt{font-weight:bold;color:var(--blue);margin-top:14px;font-size:14.5px;}
+.glossary dd{margin-left:0;font-size:13.5px;color:var(--pavement);max-width:840px;}
+
+.ref-block{border:1px solid var(--rule);padding:14px 18px;margin-bottom:10px;max-width:880px;background:var(--white);}
+.ref-block .r-num{color:var(--blue);font-weight:bold;margin-right:10px;}
+.ref-block .r-src{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--slate);}
+.ref-block .r-title{font-weight:bold;font-size:14px;margin:2px 0;}
+.ref-block .r-url{font-family:var(--mono);font-size:12px;color:var(--lt-blue);word-break:break-all;}
+
+/* ============ ANIMATED DIAGRAMS ============ */
+.anim-frame{border:1px solid var(--rule);background:var(--white);padding:22px 24px 14px;margin:22px 0;max-width:920px;}
+.anim-frame .a-title{font-size:11px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:4px;}
+.anim-frame .a-sub{font-size:12.5px;color:var(--slate);margin-bottom:14px;}
+.anim-frame svg{width:100%;height:auto;display:block;}
+.anim-frame .a-caption{font-size:11.5px;color:var(--slate);margin-top:10px;border-top:1px solid var(--rule);padding-top:8px;}
+.anim-badge{display:inline-block;font-size:9px;letter-spacing:2px;color:var(--white);background:var(--lt-blue);padding:2px 8px;margin-left:8px;vertical-align:middle;border-radius:8px;}
+
+/* packet dot travelling the request path */
+@keyframes pkt-req{
+  0%{transform:translate(0,0);opacity:0;}
+  4%{opacity:1;}
+  22%{transform:translate(170px,0);}
+  38%{transform:translate(340px,0);}
+  40%{transform:translate(340px,0);}
+  58%{transform:translate(510px,0);}
+  60%{transform:translate(510px,0);}
+  78%{transform:translate(680px,0);}
+  96%{opacity:1;}
+  100%{transform:translate(680px,0);opacity:0;}
+}
+@keyframes pkt-resp{
+  0%,50%{transform:translate(680px,42px);opacity:0;}
+  54%{opacity:1;}
+  70%{transform:translate(453px,42px);}
+  85%{transform:translate(227px,42px);}
+  96%{opacity:1;}
+  100%{transform:translate(0,42px);opacity:0;}
+}
+.pkt-req{animation:pkt-req 6s linear infinite;}
+.pkt-resp{animation:pkt-resp 6s linear infinite;}
+@keyframes node-pulse{0%,100%{stroke-width:1.5;}50%{stroke-width:3.5;}}
+.node-live rect{animation:node-pulse 3s ease-in-out infinite;}
+
+/* latency ladder bars grow */
+@keyframes bar-grow{from{width:0;}to{width:var(--bw);}}
+.lat-row{display:flex;align-items:center;gap:14px;margin-bottom:9px;max-width:920px;}
+.lat-row .l-label{flex:0 0 300px;font-size:12.5px;text-align:right;color:var(--pavement);}
+.lat-row .l-track{flex:1;background:var(--tint-stone);height:20px;position:relative;}
+.lat-row .l-bar{height:100%;background:var(--blue);width:var(--bw);animation:bar-grow 1.6s ease-out both;}
+.lat-row.hi .l-bar{background:var(--lt-blue);}
+.lat-row .l-val{flex:0 0 110px;font-family:var(--mono);font-size:12px;color:var(--deep-blue);font-weight:bold;}
+
+/* scaling stages cycle-highlight */
+@keyframes stage-cycle{0%,100%{background:var(--tint-stone);border-top-color:var(--stone);}12%,22%{background:var(--tint-blue);border-top-color:var(--blue);}}
+.scale-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0;}
+.scale-strip .st{background:var(--tint-stone);border-top:4px solid var(--stone);padding:12px;font-size:11.5px;animation:stage-cycle 12s ease-in-out infinite;}
+.scale-strip .st:nth-child(1){animation-delay:0s;}
+.scale-strip .st:nth-child(2){animation-delay:2s;}
+.scale-strip .st:nth-child(3){animation-delay:4s;}
+.scale-strip .st:nth-child(4){animation-delay:6s;}
+.scale-strip .st:nth-child(5){animation-delay:8s;}
+.scale-strip .st:nth-child(6){animation-delay:10s;}
+.scale-strip .st .t{font-weight:bold;font-size:12px;color:var(--pavement);margin-bottom:4px;}
+
+/* dataflow dash animation for pipeline lines */
+@keyframes dashflow{to{stroke-dashoffset:-40;}}
+.flowline{stroke:#3699DA;stroke-width:2.5;stroke-dasharray:7 5;animation:dashflow 1.4s linear infinite;fill:none;}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media print{
+  *{animation:none !important;}
+  nav.toc{display:none;}
+  .grid{display:block;}
+  main{padding:30px;}
+  .cover{page-break-after:always;}
+  section{page-break-inside:avoid;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr;}
+  nav.toc{position:static;height:auto;}
+  main{padding:32px 22px;}
+  .cover{padding:36px 26px;}
+  .cover-title{font-size:40px;}
+  .cover-meta{grid-template-columns:repeat(2,1fr);}
+  .stage-grid,.scale-strip,.kpi-row{grid-template-columns:repeat(2,1fr);}
+}
+
+/* ============ VOL 03 SPECIFIC ANIMATIONS ============ */
+/* replication: write pulse from leader to followers */
+@keyframes rep1{0%{transform:translate(0,0);opacity:0;}8%{opacity:1;}45%{transform:translate(210px,-70px);opacity:1;}55%{opacity:0;}100%{opacity:0;}}
+@keyframes rep2{0%{transform:translate(0,0);opacity:0;}8%{opacity:1;}45%{transform:translate(210px,70px);opacity:1;}70%{transform:translate(210px,70px);opacity:0;}100%{opacity:0;}}
+.rep-p1{animation:rep1 5s linear infinite;}
+.rep-p2{animation:rep2 5s linear infinite;animation-delay:.6s;}
+/* index seek vs scan */
+@keyframes scan-dot{0%{transform:translate(0,0);opacity:0;}5%{opacity:1;}95%{transform:translate(560px,0);opacity:1;}100%{transform:translate(560px,0);opacity:0;}}
+@keyframes seek-dot{0%{transform:translate(0,0);opacity:0;}5%{opacity:1;}30%{transform:translate(180px,0);}55%{transform:translate(360px,0);}80%{transform:translate(460px,0);opacity:1;}100%{transform:translate(460px,0);opacity:0;}}
+.scan-p{animation:scan-dot 7s linear infinite;}
+.seek-p{animation:seek-dot 2.8s linear infinite;}
+
+/* ============ TECHNICAL FAMILY RE-SKIN (Fraunces · IBM Plex Sans · JetBrains Mono) ============ */
+:root{
+  --display:'Fraunces','Times New Roman',serif;
+  --body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;
+  --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+}
+body{font-family:var(--body);}
+.cover-volnum,.cover-title,h2,h3,.scenario h3,.worked h3,.kpi .k-num,.stage .s-num,.glossary dt{font-family:var(--display);}
+.cover-title{font-weight:400;letter-spacing:-0.005em;}
+.cover-volnum{font-weight:400;}
+h2,h3{font-weight:500;}
+.cover-subtitle{font-family:var(--display);font-style:italic;font-weight:400;}
+.lead{font-family:var(--display);font-style:italic;color:var(--slate);}
+.cover-series,.cover-vol-badge,.cover-meta .k,.cover-foot,.sec-eyebrow,h4,
+.callout .c-label,.anim-frame .a-title,.anim-badge,nav.toc .toc-title,
+nav.toc a .n,.scenario .sc-tag,.worked .w-label,.xref,.ref-block .r-src,
+.ref-block .r-url,th,thead th,td .mono,.math{font-family:var(--mono);}
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="cover-top">
+    <div class="cover-series">Self-Learning Primer Series &middot; System Design</div>
+    <div class="cover-vol-badge">Volume 03 &middot; of 14</div>
+  </div>
+  <div class="cover-mid">
+    <div class="cover-volnum">03</div>
+    <div class="cover-title">Storage &amp; Databases</div>
+    <div class="cover-subtitle">Where truth lives &mdash; data models, indexing, sharding, and replication</div>
+    <p class="cover-lead">Volume 01 called state "the hard part"; this volume is why. Databases are chosen for their guarantees, not their marketing: how they model data, how they find it fast, how they survive machine loss, and how they grow past one machine. Here is the working map &mdash; relational and the NoSQL families, indexing, transactions and isolation, partitioning, replication, and tiered storage &mdash; anchored, as always, in financial-services estates.</p>
+    <div class="cover-throughline">Every design is a trade-off made explicit &mdash; scale nothing you can't observe, fail nothing you can't recover, and automate nothing you can't govern.</div>
+  </div>
+  <div>
+    <div class="cover-meta">
+      <div><div class="k">Volume</div><div class="v">03 of 14</div></div>
+      <div><div class="k">Domain</div><div class="v">System Design</div></div>
+      <div><div class="k">Audience</div><div class="v">Consultants &amp; Architects</div></div>
+      <div><div class="k">Version</div><div class="v">1.0 &middot; Jul 2026</div></div>
+      <div><div class="k">Reading Time</div><div class="v">~65 minutes</div></div>
+    </div>
+    <div class="cover-foot"><span>Self-Learning Primer Series</span><span>Scroll to begin &darr;</span></div>
+  </div>
+</div>
+
+<div class="grid">
+<nav class="toc">
+  <div class="toc-title">Contents</div>
+  <a href="#s01"><span class="n">01</span>Where Truth Lives</a>
+  <a href="#s02"><span class="n">02</span>The Relational Baseline</a>
+  <a href="#s03"><span class="n">03</span>Indexing</a>
+  <a href="#s04"><span class="n">04</span>The NoSQL Families</a>
+  <a href="#s05"><span class="n">05</span>Choosing by Guarantees</a>
+  <a href="#s06"><span class="n">06</span>Partitioning &amp; Sharding</a>
+  <a href="#s07"><span class="n">07</span>Replication</a>
+  <a href="#s08"><span class="n">08</span>Transactions &amp; Isolation</a>
+  <a href="#s09"><span class="n">09</span>Object Storage &amp; Tiering</a>
+  <a href="#s10"><span class="n">10</span>Polyglot Persistence</a>
+  <a href="#s11"><span class="n">11</span>Worked Example A &middot; TM Event Store</a>
+  <a href="#s12"><span class="n">12</span>Worked Example B &middot; Sharding KYC</a>
+  <a href="#s13"><span class="n">13</span>Worked Example C &middot; Case Audit Store</a>
+  <a href="#s14"><span class="n">14</span>The Consultant's Lens</a>
+  <a href="#s15"><span class="n">15</span>Glossary</a>
+  <a href="#s16"><span class="n">16</span>References &amp; Reading Order</a>
+</nav>
+
+<main>
+
+<section id="s01">
+  <div class="sec-eyebrow">Section 01</div>
+  <h2>Where Truth Lives</h2>
+  <p class="lead">Compute is disposable; data is not. A database is the component that turns "we processed it" into "we can prove it" &mdash; and its choice constrains everything downstream: query shapes, consistency, scaling ceilings, and in regulated estates, what you can demonstrate to a supervisor.</p>
+  <p>Four questions define any storage decision, and the rest of this volume equips you to answer them:</p>
+  <ul>
+    <li><strong>What shape is the data, and what shape are the questions?</strong> Data model (Section 02, 04) and access patterns drive everything. A database is fast at the queries its structures anticipate and miserable at the rest.</li>
+    <li><strong>How fast must reads and writes be, at what volume?</strong> Indexing (03) buys read speed with write cost; partitioning (06) buys volume with complexity.</li>
+    <li><strong>What must survive failure &mdash; and how visibly?</strong> Replication (07) and durability settings decide whether a machine loss is a page or a press release.</li>
+    <li><strong>What must be provably correct together?</strong> Transactions and isolation (08) &mdash; the difference between a ledger and a spreadsheet of hopes.</li>
+  </ul>
+  <div class="callout key">
+    <div class="c-label">Why this matters in financial services</div>
+    Storage design in FS carries obligations most industries never meet: multi-year retention with legal hold, immutable audit trails, data residency, right-to-erasure carve-outs, and reconstructability ("show me this customer's risk state as of last March"). These arrive in Sections 09 and 13 &mdash; and they routinely overrule pure performance reasoning.
+  </div>
+</section>
+
+<section id="s02">
+  <div class="sec-eyebrow">Section 02</div>
+  <h2>The Relational Baseline</h2>
+  <p class="lead">The relational database is the default for a reason: fifty years of theory and tooling, a declarative query language, and ACID transactions. Understand what it guarantees and you understand what every alternative is trading away.</p>
+  <h3>The model</h3>
+  <p>Data lives in tables with typed columns; relationships are expressed by keys, not embedded copies; <strong>normalization</strong> stores each fact once, so an update is one write, not a hunt. The query planner turns declarative SQL into an execution strategy &mdash; you say <em>what</em>, it decides <em>how</em>, using the indexes and statistics available.</p>
+  <h3>ACID, precisely</h3>
+  <table>
+    <tr><th>Property</th><th>Guarantee</th><th>FS translation</th></tr>
+    <tr><td><strong>Atomicity</strong></td><td>All of a transaction's writes happen, or none do</td><td>Debit and credit legs cannot exist separately</td></tr>
+    <tr><td><strong>Consistency</strong></td><td>Every transaction moves the DB between valid states (constraints hold)</td><td>Balances never go negative if the rule says so</td></tr>
+    <tr><td><strong>Isolation</strong></td><td>Concurrent transactions don't see each other's partial work</td><td>Two simultaneous payments can't both spend the same funds (Section 08 &mdash; degrees apply)</td></tr>
+    <tr><td><strong>Durability</strong></td><td>Committed means committed &mdash; survives crash</td><td>An acknowledged instruction cannot vanish</td></tr>
+  </table>
+  <p><strong>Where relational strains:</strong> data whose shape varies wildly per record, graph-like traversals many hops deep, write volumes past a single node's ceiling (the honest answer is usually "later than you think" &mdash; modern hardware and read replicas carry most institutions further than the NoSQL marketing implied), and planet-scale active-active writes. Those pressures created Section 04's families.</p>
+</section>
+
+<section id="s03">
+  <div class="sec-eyebrow">Section 03</div>
+  <h2>Indexing <span class="anim-badge">Animated</span></h2>
+  <p class="lead">An index is a sorted structure that trades write work and storage for read speed &mdash; the difference between checking every row and walking a tree. It is the single highest-leverage performance tool in databases, and the most commonly neglected.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">Full Scan vs Index Seek</div>
+    <div class="a-sub">Finding one customer among millions: the scan dot inspects every block; the seek dot descends a B-tree &mdash; root &rarr; branch &rarr; leaf &rarr; row.</div>
+    <svg viewBox="0 0 860 200" xmlns="http://www.w3.org/2000/svg" aria-label="Animated comparison of full table scan versus index seek">
+      <text x="60" y="52" font-family="Arial" font-size="11" font-weight="bold" fill="#404040">FULL SCAN</text>
+      <rect x="150" y="35" width="580" height="26" fill="#F0F0F1" stroke="#A7A9AC" stroke-width="1"/>
+      <g stroke="#D6DCEA" stroke-width="1">
+        <line x1="208" y1="35" x2="208" y2="61"/><line x1="266" y1="35" x2="266" y2="61"/><line x1="324" y1="35" x2="324" y2="61"/><line x1="382" y1="35" x2="382" y2="61"/><line x1="440" y1="35" x2="440" y2="61"/><line x1="498" y1="35" x2="498" y2="61"/><line x1="556" y1="35" x2="556" y2="61"/><line x1="614" y1="35" x2="614" y2="61"/><line x1="672" y1="35" x2="672" y2="61"/>
+      </g>
+      <text x="745" y="52" font-family="Arial" font-size="10" fill="#6D6E71">O(n) blocks</text>
+      <g class="scan-p"><circle cx="160" cy="48" r="6" fill="#6D6E71"/></g>
+      <text x="60" y="130" font-family="Arial" font-size="11" font-weight="bold" fill="#007CC3">INDEX SEEK</text>
+      <rect x="150" y="112" width="90" height="26" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/>
+      <text x="195" y="129" font-family="Arial" font-size="10" fill="#404040" text-anchor="middle">root</text>
+      <rect x="330" y="112" width="90" height="26" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/>
+      <text x="375" y="129" font-family="Arial" font-size="10" fill="#404040" text-anchor="middle">branch</text>
+      <rect x="510" y="112" width="90" height="26" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/>
+      <text x="555" y="129" font-family="Arial" font-size="10" fill="#404040" text-anchor="middle">leaf</text>
+      <rect x="612" y="112" width="118" height="26" fill="#404040"/>
+      <text x="671" y="129" font-family="Arial" font-size="10" fill="#FFFFFF" text-anchor="middle">row</text>
+      <line x1="240" y1="125" x2="330" y2="125" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="420" y1="125" x2="510" y2="125" stroke="#D6DCEA" stroke-width="2"/>
+      <text x="745" y="130" font-family="Arial" font-size="10" fill="#007CC3">O(log n) &mdash; 3&ndash;4 hops</text>
+      <g class="seek-p"><circle cx="160" cy="125" r="6" fill="#007CC3"/></g>
+      <text x="150" y="175" font-family="Arial" font-size="10.5" fill="#6D6E71">A billion-row table is ~4 levels deep in a B-tree: four page reads instead of millions.</text>
+    </svg>
+    <div class="a-caption">The seek dot completes ~2.5 laps in the time the scan dot completes one &mdash; and the real-world gap is not 2.5&times; but thousands of times, because the scan touches every block on disk.</div>
+  </div>
+
+  <h3>Working knowledge</h3>
+  <ul>
+    <li><strong>B-tree indexes</strong> (the default) serve equality and range queries (<span style="font-family:var(--mono);">WHERE amount &gt; 10000</span>, <span style="font-family:var(--mono);">ORDER BY booked_at</span>). <strong>Hash indexes</strong> serve equality only, slightly faster. <strong>Inverted indexes</strong> power text search; specialized structures power geo and vectors <span class="xref">Vol 12</span>.</li>
+    <li><strong>Composite index order matters:</strong> an index on <span style="font-family:var(--mono);">(customer_id, booked_at)</span> serves "this customer's recent transactions" perfectly and "all of yesterday's transactions" not at all. Index design <em>is</em> query design.</li>
+    <li><strong>Every index taxes writes</strong> &mdash; each insert updates every index on the table. An event-ingest table with nine indexes is a self-inflicted throughput problem; high-volume ingest tables carry the minimum, with analytics served elsewhere (Section 10).</li>
+    <li><strong>Covering indexes</strong> (index contains all queried columns) skip the row fetch entirely &mdash; the trick behind many "how is that query so fast" moments.</li>
+  </ul>
+  <div class="callout warn">
+    <div class="c-label">Anti-pattern</div>
+    <strong>The un-indexed foreign key and the leading wildcard.</strong> Joins on unindexed keys and <span style="font-family:var(--mono);">LIKE '%smith'</span> queries are the two classic full-scan generators in case-management and investigation systems. Both are findable in one afternoon with the query planner's <span style="font-family:var(--mono);">EXPLAIN</span> &mdash; ask for the top-10 slowest queries before anyone proposes new hardware.
+  </div>
+</section>
+
+<section id="s04">
+  <div class="sec-eyebrow">Section 04</div>
+  <h2>The NoSQL Families</h2>
+  <p class="lead">"NoSQL" is four different answers to four different pressures. Knowing which pressure each family relieves &mdash; and what it surrenders &mdash; converts vendor noise into a two-line decision.</p>
+  <table>
+    <tr><th>Family</th><th>Model</th><th>Optimized for</th><th>Surrenders</th><th>Canonical FS use</th></tr>
+    <tr><td><strong>Key-value</strong></td><td>Opaque value by key</td><td>Microsecond lookups at huge scale</td><td>Queries on anything but the key</td><td>Session state, feature values at scoring time, caches <span class="xref">Vol 04</span></td></tr>
+    <tr><td><strong>Document</strong></td><td>JSON-like records, flexible schema</td><td>Whole-aggregate reads/writes; evolving shapes</td><td>Cross-document joins &amp; transactions (limited)</td><td>Customer profiles, case files, KYC questionnaires</td></tr>
+    <tr><td><strong>Wide-column</strong></td><td>Sparse rows, partitioned + clustered keys</td><td>Massive write throughput, time-ordered reads per key</td><td>Ad-hoc queries; secondary access paths are DIY</td><td>Transaction/event history per entity at scale</td></tr>
+    <tr><td><strong>Graph</strong></td><td>Nodes + edges, traversal-first</td><td>Multi-hop relationship queries</td><td>Bulk scans, heavy aggregate analytics</td><td>Network analytics: shared devices, mule rings, UBO chains</td></tr>
+  </table>
+  <p>Two honest observations temper the taxonomy. First, <strong>relational engines absorbed the pressure</strong>: JSON columns, partitioning, and logical replication mean the "we need NoSQL" threshold sits far higher than a decade ago. Second, <strong>distributed SQL</strong> (Spanner-class systems) now offers relational semantics over horizontally-sharded storage &mdash; at the cost of coordination latency, which is <span class="xref">Vol 06</span>'s subject. The families remain the right lens: it is the access pattern, not the fashion, that picks the store.</p>
+</section>
+
+<section id="s05">
+  <div class="sec-eyebrow">Section 05</div>
+  <h2>Choosing by Guarantees</h2>
+  <p class="lead">A database decision defended by benchmark numbers is fragile; one defended by required guarantees is durable. The decision table below is the volume so far, compressed into the artefact you actually take to an architecture board.</p>
+  <table class="neutral">
+    <tr><th>Ask</th><th>If the answer is&hellip;</th><th>It points to&hellip;</th></tr>
+    <tr><td>Must multiple records change together, provably?</td><td>Yes, routinely</td><td>Relational / distributed SQL &mdash; transactions are the product</td></tr>
+    <tr><td>Is the working set one aggregate at a time?</td><td>Yes (profile, case, application)</td><td>Document store &mdash; the aggregate is the record</td></tr>
+    <tr><td>Is it append-heavy, read-by-entity-and-time?</td><td>Yes (events, transactions, telemetry)</td><td>Wide-column or log-structured store; partition by entity <span class="xref">Vol 05</span></td></tr>
+    <tr><td>Are questions about <em>connections</em>, 3+ hops?</td><td>Yes (networks, rings, ownership)</td><td>Graph &mdash; or graph features on a relational base if hops are shallow</td></tr>
+    <tr><td>Is lookup latency the entire requirement?</td><td>Yes, by known key</td><td>Key-value, usually in-memory <span class="xref">Vol 04</span></td></tr>
+    <tr><td>Does the row count exceed one machine, with writes?</td><td>Yes, provably (do the Vol 01 arithmetic first)</td><td>Native sharding (Section 06) &mdash; accept the complexity knowingly</td></tr>
+  </table>
+  <div class="callout">
+    <div class="c-label">The consultant's rule</div>
+    Make the estimate before the shortlist. Vol 01's TM pipeline arithmetic (~200 TB, 600 events/s) fits comfortably in a partitioned relational or wide-column store &mdash; the exotic option needs a justification the numbers must supply, because operations will pay for it for a decade.
+  </div>
+</section>
+
+<section id="s06">
+  <div class="sec-eyebrow">Section 06</div>
+  <h2>Partitioning &amp; Sharding</h2>
+  <p class="lead">When one machine can no longer hold or serve the data, you split it. Partitioning is the step-change of Vol 01's scaling story &mdash; enormous capacity, purchased with permanent constraints on queries, transactions, and operations.</p>
+  <h3>How data splits</h3>
+  <table>
+    <tr><th>Strategy</th><th>Mechanism</th><th>Strong at</th><th>Weak at</th></tr>
+    <tr><td><strong>Hash</strong></td><td>shard = hash(key) mod N &mdash; in practice, consistent hashing (Vol 02) so resizing moves few keys</td><td>Even distribution, point lookups</td><td>Range queries scatter everywhere</td></tr>
+    <tr><td><strong>Range</strong></td><td>Contiguous key ranges per shard (A&ndash;F, G&ndash;M&hellip; or time windows)</td><td>Range scans, time-series reads</td><td>Hot shards &mdash; "this month" takes all writes</td></tr>
+    <tr><td><strong>Directory</strong></td><td>Lookup service maps key &rarr; shard</td><td>Flexible placement, per-tenant control</td><td>The directory is a dependency and a hotspot</td></tr>
+  </table>
+  <h3>The three permanent consequences</h3>
+  <ul>
+    <li><strong>The shard key is destiny.</strong> Queries carrying the key hit one shard; the rest scatter-gather across all of them. Choose the key from the dominant access pattern (in FS event stores: almost always the entity &mdash; customer or account &mdash; because investigation reads are entity-centric).</li>
+    <li><strong>Cross-shard transactions stop being free.</strong> Atomic multi-entity updates now require distributed coordination <span class="xref">Vol 06</span> or redesign (sagas, single-shard aggregates).</li>
+    <li><strong>Hot keys break the theory.</strong> One mega-corporate account can overwhelm its shard while others idle; mitigations (key salting, splitting) all add complexity. Skew, not volume, is what usually hurts.</li>
+  </ul>
+</section>
+
+<section id="s07">
+  <div class="sec-eyebrow">Section 07</div>
+  <h2>Replication <span class="anim-badge">Animated</span></h2>
+  <p class="lead">Replication keeps copies of data on multiple machines &mdash; for durability (survive loss), availability (fail over), and read scale (fan reads out). Its central design question is Vol 01's PACELC made concrete: does the leader wait for the copies?</p>
+
+  <div class="anim-frame">
+    <div class="a-title">Leader&ndash;Follower Replication</div>
+    <div class="a-sub">A write commits on the leader and propagates to followers. Whether the client's acknowledgement waits for that propagation is the sync/async decision.</div>
+    <svg viewBox="0 0 860 220" xmlns="http://www.w3.org/2000/svg" aria-label="Animated leader-follower replication">
+      <line x1="150" y1="110" x2="300" y2="110" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="385" y1="98" x2="590" y2="42" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="385" y1="122" x2="590" y2="180" stroke="#D6DCEA" stroke-width="2"/>
+      <g><rect x="60" y="82" width="90" height="56" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1.5"/>
+      <text x="105" y="106" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">CLIENT</text>
+      <text x="105" y="122" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">write</text></g>
+      <g class="node-live"><rect x="300" y="78" width="90" height="64" fill="#007CC3"/>
+      <text x="345" y="104" font-family="Arial" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle">LEADER</text>
+      <text x="345" y="120" font-family="Arial" font-size="9" fill="#E6F2FA" text-anchor="middle">accepts writes</text></g>
+      <g><rect x="590" y="16" width="120" height="52" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/>
+      <text x="650" y="38" font-family="Arial" font-size="10.5" font-weight="bold" fill="#404040" text-anchor="middle">FOLLOWER 1</text>
+      <text x="650" y="54" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">sync &mdash; ack waits</text></g>
+      <g><rect x="590" y="154" width="120" height="52" fill="#E6F2FA" stroke="#3699DA" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <text x="650" y="176" font-family="Arial" font-size="10.5" font-weight="bold" fill="#404040" text-anchor="middle">FOLLOWER 2</text>
+      <text x="650" y="192" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">async &mdash; lags behind</text></g>
+      <g class="pkt-req" style="animation:none;"><circle cx="160" cy="110" r="0" fill="#007CC3"/></g>
+      <g class="rep-p1"><circle cx="390" cy="110" r="6" fill="#007CC3"/></g>
+      <g class="rep-p2"><circle cx="390" cy="110" r="6" fill="#3699DA"/></g>
+      <text x="740" y="42" font-family="Arial" font-size="10" fill="#007CC3">in every commit</text>
+      <text x="740" y="182" font-family="Arial" font-size="10" fill="#6D6E71">replication lag</text>
+    </svg>
+    <div class="a-caption">The dark packet (sync) is part of the commit; the light packet (async) arrives on its own schedule &mdash; the gap is replication lag, and reads served from Follower 2 during that gap are stale.</div>
+  </div>
+
+  <table>
+    <tr><th>Choice</th><th>You gain</th><th>You pay</th></tr>
+    <tr><td><strong>Synchronous replica</strong></td><td>Zero data loss on leader failure (RPO=0)</td><td>Every write waits for the network; a slow replica slows everyone</td></tr>
+    <tr><td><strong>Asynchronous replicas</strong></td><td>Fast writes, cheap read scale</td><td>Lag: stale reads; possible loss of last writes on failover</td></tr>
+    <tr><td><strong>Quorum (leaderless)</strong></td><td>No single leader; tunable W/R consistency</td><td>Conflict handling; heavier reads/writes <span class="xref">Vol 06</span></td></tr>
+    <tr><td><strong>Multi-leader (multi-region)</strong></td><td>Local write latency everywhere</td><td>Write conflicts are yours to resolve &mdash; enter deliberately</td></tr>
+  </table>
+  <p>Two operational truths: <strong>failover is a designed procedure, not an event</strong> &mdash; who detects, who promotes, what happens to un-replicated writes, and how split-brain is prevented all decided in advance <span class="xref">Vol 08</span>; and <strong>read-replica staleness is an API property</strong> &mdash; if a flow needs read-your-writes (Vol 01's KYC example), route it to the leader or a caught-up replica explicitly.</p>
+</section>
+
+<section id="s08">
+  <div class="sec-eyebrow">Section 08</div>
+  <h2>Transactions &amp; Isolation</h2>
+  <p class="lead">Isolation levels are the fine print of ACID: how much concurrent transactions can see of each other. Databases default to less isolation than people assume, and the anomalies live exactly where money moves.</p>
+  <table>
+    <tr><th>Level</th><th>Prevents</th><th>Still allows</th><th>Use</th></tr>
+    <tr><td><strong>Read committed</strong> (common default)</td><td>Dirty reads</td><td>Non-repeatable reads, phantoms, lost-update patterns</td><td>General workloads; know its gaps</td></tr>
+    <tr><td><strong>Repeatable read / snapshot</strong></td><td>Non-repeatable reads; sees a consistent snapshot</td><td>Write skew (two txns each check a condition, both proceed)</td><td>Reports, reads needing internal consistency</td></tr>
+    <tr><td><strong>Serializable</strong></td><td>Everything &mdash; equivalent to one-at-a-time</td><td>&mdash; (at material throughput cost / retry burden)</td><td>The invariants that must never break: limits, balances, dual-control rules</td></tr>
+  </table>
+  <ul>
+    <li><strong>Write skew is the one to remember:</strong> two concurrent approvals each read "one approver so far", each adds themselves, and a four-eyes rule is satisfied by two transactions that never saw each other. Snapshot isolation permits it; serializable (or explicit locking / constraint design) prevents it.</li>
+    <li><strong>Idempotency and transactions are complements:</strong> the transaction protects invariants inside the database; the idempotency key (Vol 02) protects them across the network's retries.</li>
+    <li><strong>Cross-service "transactions" don't exist:</strong> once the work spans services or shards, you are in saga/outbox territory &mdash; sequences of local transactions with compensation, formalized in <span class="xref">Vol 05</span> and <span class="xref">Vol 06</span>.</li>
+  </ul>
+</section>
+
+<section id="s09">
+  <div class="sec-eyebrow">Section 09</div>
+  <h2>Object Storage &amp; Tiering</h2>
+  <p class="lead">Not all truth needs a database. Object storage &mdash; immutable blobs behind an HTTP API, eleven-nines durable, priced per GB &mdash; is where the bulk of a modern estate's bytes live, and the natural home of everything regulators make you keep.</p>
+  <ul>
+    <li><strong>The tiering pattern</strong> (Vol 01's TM estimate, operationalized): hot months in the transactional/analytic store for investigation queries; everything older in object storage as columnar files (Parquet-class), queryable in place by scan engines for lookback and model retraining <span class="xref">Vol 12</span>. Lifecycle rules demote automatically; the 200 TB problem becomes mostly a cheap-tier problem.</li>
+    <li><strong>Immutability as a feature:</strong> object-lock / WORM modes give regulatory-grade tamper-evidence for case records and comms archives &mdash; cheaper and stronger than trying to make a database append-only by policy.</li>
+    <li><strong>The data lake caveat:</strong> object storage without schema governance, cataloguing, and ownership is a swamp with an SLA. Table formats (Iceberg-class) restore schema evolution and transactional semantics over files &mdash; the current default for the analytic side of the estate.</li>
+  </ul>
+</section>
+
+<section id="s10">
+  <div class="sec-eyebrow">Section 10</div>
+  <h2>Polyglot Persistence</h2>
+  <p class="lead">Real estates run several stores, each doing what it is best at &mdash; the question is not whether but how many, and who keeps them consistent.</p>
+  <p>A representative fincrime platform's data estate, as one picture: a <strong>relational core</strong> for cases, workflow, and RBAC (transactions and joins earn their keep); a <strong>wide-column or partitioned event store</strong> for transaction history by entity; a <strong>key-value cache</strong> in front of both <span class="xref">Vol 04</span>; a <strong>search index</strong> for name and free-text investigation queries; a <strong>graph projection</strong> for network analytics; and <strong>object storage</strong> beneath everything for archive, evidence, and training data. Each copy after the first is a <em>projection</em>, fed by the event backbone <span class="xref">Vol 05</span>, eventually consistent with the source, with staleness stated per Vol 01's discipline.</p>
+  <div class="callout warn">
+    <div class="c-label">Anti-pattern</div>
+    <strong>Polyglot by acquisition.</strong> Six overlapping stores because six teams chose independently is not polyglot persistence; it is six reconciliation problems. The discipline is one <em>system of record</em> per fact, projections consciously derived from it, and a data-ownership map that says which store answers which question. If two stores both claim to be the truth about customer risk, an auditor will eventually make you choose in public.
+  </div>
+</section>
+
+<section id="s11">
+  <div class="sec-eyebrow">Section 11</div>
+  <h2>Worked Example A &middot; Choosing the TM Event Store</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Selection</span>
+    <h3>The brief</h3>
+    <p>Vol 01's monitoring pipeline needs its event store: ~12M enriched events/day (600/s design, 1,000/s burst), 5-year retention (~200 TB replicated), reads dominated by entity-centric investigation ("everything on customer X, last 24 months") plus bulk extracts for detection-model retraining. Choose and defend.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Guarantees checklist (Section 05).</strong> Multi-record transactions? No &mdash; events are immutable facts, append-only. Aggregate reads? Yes &mdash; by entity and time range. Ad-hoc joins? Rare, served analytically. Verdict: wide-column / partitioned time-series shape, not the relational core.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Shard key from the access pattern (Section 06).</strong> Partition by <span style="font-family:var(--mono);">entity_id</span>, cluster by <span style="font-family:var(--mono);">event_time</span> descending &mdash; investigation reads hit one partition in time order. Hot-key check: a payments aggregator entity could skew a partition &rarr; salt only proven-hot keys, monitored, not preemptively.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Replication and durability (Section 07).</strong> Three replicas, quorum writes (survives one node loss with zero data loss); async replica in the second zone. A dropped monitoring event is a compliance failure, so the ingest path acknowledges only on quorum &mdash; latency cost measured in single-digit ms, accepted explicitly.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Tiering (Section 09).</strong> 13 months hot; nightly demotion to Parquet-on-object-store with a table format over it. Retraining reads scan the cold tier, never taxing the investigation path &mdash; two workloads, structurally separated.</div></div>
+    <div class="w-step"><div class="n">5</div><div class="t"><strong>The defence slide.</strong> One line per guarantee: append-only immutability (audit), entity-partitioned (query fit), quorum-durable (regulatory), tiered (cost), relational core untouched for cases (transactions where they belong). No benchmark numbers required &mdash; the design is argued from requirements.</div></div>
+  </div>
+</section>
+
+<section id="s12">
+  <div class="sec-eyebrow">Section 12</div>
+  <h2>Worked Example B &middot; Sharding the KYC Customer Store</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Partitioning</span>
+    <h3>The brief</h3>
+    <p>A group-wide KYC platform consolidates 40M customer profiles across 12 markets onto one document store. Profile reads/writes are by customer; periodic rescreening scans whole markets; regulators require in-country storage for two markets. Design the partitioning.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Residency first &mdash; it partitions above the database.</strong> The two in-country markets get physically separate deployments; "one global store" was never legally on the table. The remaining ten share a regional cluster. Directory-style routing at the application layer maps market &rarr; deployment (Section 06's directory strategy, applied at macro scale).</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Shard key inside each deployment.</strong> Hash of <span style="font-family:var(--mono);">customer_id</span> &mdash; point lookups dominate, and hashing spreads 40M profiles evenly. Market-wide rescreening becomes a scatter operation by design: acceptable, because it is batch and bandwidth-bound, not latency-bound.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>The cross-shard temptation, refused.</strong> "Household" views span customers &rarr; shards. Rather than cross-shard joins, a household <em>projection</em> is maintained off the change stream (Section 10) &mdash; eventually consistent, staleness stated (&le;10 min), which review confirms is fine for relationship views and would not be fine for sanctions state.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Rebalancing readiness.</strong> Consistent hashing with virtual nodes from day one, so market growth adds capacity without re-sharding weekends. The list-update rescreening load spike is a <span class="xref">Vol 05</span> backpressure problem &mdash; noted and deferred to the right layer.</div></div>
+  </div>
+</section>
+
+<section id="s13">
+  <div class="sec-eyebrow">Section 13</div>
+  <h2>Worked Example C &middot; The Case Store That Must Testify</h2>
+  <div class="scenario adv">
+    <span class="sc-tag">Scenario &middot; Integrity</span>
+    <h3>The brief</h3>
+    <p>An investigation case-management store must support concurrent case work, enforce four-eyes on SAR decisions, reconstruct any case's state as of any past date, and prove records unaltered for 7 years. Design the storage semantics &mdash; not the UI.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Relational core, serializable where it counts (Section 08).</strong> Case workflow runs at read-committed; the SAR decision transaction &mdash; the four-eyes invariant &mdash; runs serializable (write skew is precisely the failure mode where two approvers each count the other). Scope the expensive isolation to the one transaction that needs it.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>History by design, not by log-scraping.</strong> Every state change appends to an immutable <span style="font-family:var(--mono);">case_events</span> table (who, what, when, before/after); current state is a projection. "As of last March" is now a query, not a restore exercise. This is event sourcing in miniature &mdash; the full pattern in <span class="xref">Vol 05</span>.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Tamper-evidence (Section 09).</strong> Daily export of the event stream to WORM object storage with hash-chaining across batches. The database serves work; the locked archive testifies. Neither pretends to do the other's job.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Durability posture.</strong> Synchronous replica in a second zone (RPO=0 &mdash; an acknowledged SAR decision cannot vanish), async cross-region copy for disaster <span class="xref">Vol 08</span>. Latency cost of sync commit: ~2ms, invisible under human case-work interaction times &mdash; the trade-off documented and signed.</div></div>
+  </div>
+</section>
+
+<section id="s14">
+  <div class="sec-eyebrow">Section 14</div>
+  <h2>The Consultant's Lens</h2>
+  <p class="lead">Five questions that expose the storage layer's real state in one meeting.</p>
+  <table>
+    <tr><th>#</th><th>The question</th><th>What it exposes</th></tr>
+    <tr><td>1</td><td>"For each store: what is it the system of record <em>for</em>?"</td><td>Ownership clarity &mdash; or the six-way reconciliation problem</td></tr>
+    <tr><td>2</td><td>"Show me the shard key and the top three queries."</td><td>Whether the physical design matches the access pattern, or fights it</td></tr>
+    <tr><td>3</td><td>"Which replicas are synchronous, and what reads come from stale ones?"</td><td>The PACELC decision, made or unmade; silent staleness in decision paths</td></tr>
+    <tr><td>4</td><td>"What isolation level protects your money-moving invariants?"</td><td>Usually: the default, with write skew waiting</td></tr>
+    <tr><td>5</td><td>"How would you reconstruct this record's state as of a year ago &mdash; and prove it?"</td><td>Audit readiness: history by design vs. archaeology under subpoena</td></tr>
+  </table>
+</section>
+
+<section id="s15">
+  <div class="sec-eyebrow">Section 15</div>
+  <h2>Glossary</h2>
+  <dl class="glossary">
+    <dt>ACID</dt><dd>Atomicity, consistency, isolation, durability &mdash; the transactional guarantees of the relational baseline.</dd>
+    <dt>B-tree</dt><dd>Balanced sorted tree structure behind most database indexes; equality and range lookups in O(log n) page reads.</dd>
+    <dt>Covering index</dt><dd>Index containing every column a query needs, eliminating the row fetch.</dd>
+    <dt>Event sourcing</dt><dd>Persisting state as an append-only sequence of changes, with current state derived by projection.</dd>
+    <dt>Hot key / skew</dt><dd>A single key receiving disproportionate traffic, overwhelming its shard while others idle.</dd>
+    <dt>Isolation levels</dt><dd>Degrees of protection between concurrent transactions: read committed &rarr; snapshot &rarr; serializable.</dd>
+    <dt>Normalization</dt><dd>Structuring relational data so each fact is stored once, making updates single writes.</dd>
+    <dt>Object storage / WORM</dt><dd>Immutable blob storage behind an HTTP API; write-once-read-many locks provide tamper-evidence.</dd>
+    <dt>Polyglot persistence</dt><dd>Deliberate use of multiple store types, each matched to an access pattern, with one system of record per fact.</dd>
+    <dt>Projection</dt><dd>A derived, query-optimized copy of data (search index, graph, household view), eventually consistent with its source.</dd>
+    <dt>Quorum write/read</dt><dd>Requiring acknowledgement from W of N replicas (reads from R) such that W+R&gt;N guarantees overlap.</dd>
+    <dt>Replication lag</dt><dd>Delay between a write on the leader and its visibility on an asynchronous follower; the source of stale reads.</dd>
+    <dt>RPO / RTO</dt><dd>Recovery point objective (data you may lose) and recovery time objective (downtime you may take) &mdash; set by business, delivered by replication design.</dd>
+    <dt>Shard key</dt><dd>The attribute that determines data placement across partitions; queries carrying it are local, all others scatter.</dd>
+    <dt>Write skew</dt><dd>Anomaly where two concurrent transactions each validate a condition, both commit, and jointly violate it; permitted under snapshot isolation.</dd>
+  </dl>
+</section>
+
+<section id="s16">
+  <div class="sec-eyebrow">Section 16</div>
+  <h2>References &amp; Reading Order</h2>
+  <p class="lead">Order: 1 is the spine of this volume; 2&ndash;4 deepen internals; 5&ndash;7 are practitioner references.</p>
+  <div class="ref-block"><span class="r-num">01</span><span class="r-src">Kleppmann &middot; O'Reilly</span><div class="r-title">Designing Data-Intensive Applications &mdash; Ch. 2&ndash;3 (models, storage engines), 5&ndash;7 (replication, partitioning, transactions)</div><div class="r-url">dataintensive.net</div></div>
+  <div class="ref-block"><span class="r-num">02</span><span class="r-src">Petrov &middot; O'Reilly</span><div class="r-title">Database Internals &mdash; B-trees, LSM-trees, and distributed storage mechanics</div><div class="r-url">databass.dev</div></div>
+  <div class="ref-block"><span class="r-num">03</span><span class="r-src">PostgreSQL Docs</span><div class="r-title">Transaction Isolation &mdash; the clearest practical treatment of anomaly classes</div><div class="r-url">postgresql.org/docs/current/transaction-iso.html</div></div>
+  <div class="ref-block"><span class="r-num">04</span><span class="r-src">Corbett et al. &middot; Google</span><div class="r-title">Spanner: Google's Globally-Distributed Database (distributed SQL origins)</div><div class="r-url">research.google/pubs/spanner-googles-globally-distributed-database</div></div>
+  <div class="ref-block"><span class="r-num">05</span><span class="r-src">DeCandia et al. &middot; Amazon</span><div class="r-title">Dynamo: Amazon's Highly Available Key-value Store (quorums, consistent hashing in anger)</div><div class="r-url">allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf</div></div>
+  <div class="ref-block"><span class="r-num">06</span><span class="r-src">Use The Index, Luke</span><div class="r-title">SQL Indexing and Tuning &mdash; the working engineer's index handbook</div><div class="r-url">use-the-index-luke.com</div></div>
+  <div class="ref-block"><span class="r-num">07</span><span class="r-src">Apache Iceberg</span><div class="r-title">Table Format Specification &mdash; transactional semantics over object storage</div><div class="r-url">iceberg.apache.org/spec</div></div>
+  <div class="callout" style="margin-top:20px;">
+    <div class="c-label">Next in the series</div>
+    <strong>Volume 04 &middot; Caching &amp; Content Delivery</strong> &mdash; making reads cheap: cache patterns, invalidation and TTLs, eviction, topologies, and the failure modes (stampedes, hot keys, avalanches) that turn a performance feature into an outage.
+  </div>
+</section>
+
+<div style="border-top:1px solid var(--rule);padding-top:18px;margin-top:40px;font-size:11px;color:var(--slate);letter-spacing:2px;text-transform:uppercase;">
+  System Design Series &middot; Vol 03 of 14 &middot; Storage &amp; Databases
+</div>
+
+</main>
+</div>
+<footer style="background:#182534;color:#A7A9AC;padding:26px 40px;font-size:12px;letter-spacing:1px;text-align:center;font-family:var(--mono,'JetBrains Mono',monospace);">Infosys Consulting&nbsp;·&nbsp;System Design Series&nbsp;·&nbsp;Vol. 03 of 14 — Storage &amp; Databases&nbsp;·&nbsp;<a href="index.html" style="color:#3699DA;text-decoration:none;">Series index →</a></footer>
+</body>
+</html>

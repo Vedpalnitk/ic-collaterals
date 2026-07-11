@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>System Design Series · Vol 08 · Reliability & Resilience</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&family=IBM+Plex+Sans:ital,wght@0,300..700;1,300..700&family=JetBrains+Mono:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --deep-blue:#182534; --blue:#007CC3; --lt-blue:#3699DA; --pavement:#404040;
+  --stone:#A7A9AC; --slate:#6D6E71; --tint-blue:#E6F2FA; --tint-stone:#F0F0F1;
+  --rule:#D6DCEA; --white:#FFFFFF;
+  --sev-high:#C0392B; --sev-med:#E67E22; --sev-low:#27AE60;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:Arial,Helvetica,sans-serif;color:var(--pavement);background:var(--white);font-size:15px;line-height:1.65;}
+
+/* ============ COVER PAGE ============ */
+.cover{min-height:100vh;background:var(--deep-blue);color:var(--white);display:flex;flex-direction:column;justify-content:space-between;padding:56px 72px;page-break-after:always;}
+.cover-top{display:flex;justify-content:space-between;align-items:flex-start;}
+.cover-series{font-size:12px;letter-spacing:4px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;}
+.cover-vol-badge{font-size:12px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;}
+.cover-mid{margin:40px 0;}
+.cover-volnum{font-size:110px;font-weight:bold;color:var(--lt-blue);line-height:1;opacity:.9;}
+.cover-title{font-size:64px;font-weight:bold;line-height:1.08;margin:18px 0 14px;max-width:900px;}
+.cover-subtitle{font-size:22px;color:var(--lt-blue);font-weight:bold;margin-bottom:22px;}
+.cover-lead{font-size:16px;color:#c9d3dc;max-width:760px;line-height:1.7;}
+.cover-throughline{margin-top:26px;padding:16px 22px;border-left:4px solid var(--lt-blue);background:rgba(54,153,218,.08);max-width:760px;font-size:15px;font-style:italic;color:#dbe6ef;}
+.cover-meta{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);margin-top:44px;}
+.cover-meta div{background:var(--deep-blue);padding:16px 18px;}
+.cover-meta .k{font-size:10px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;margin-bottom:6px;}
+.cover-meta .v{font-size:14px;font-weight:bold;color:var(--white);}
+.cover-foot{display:flex;justify-content:space-between;align-items:center;margin-top:40px;font-size:12px;color:var(--stone);letter-spacing:2px;text-transform:uppercase;}
+
+/* ============ LAYOUT GRID ============ */
+.grid{display:grid;grid-template-columns:280px 1fr;min-height:100vh;}
+nav.toc{background:var(--deep-blue);color:var(--white);padding:36px 0;position:sticky;top:0;height:100vh;overflow-y:auto;}
+nav.toc .toc-title{padding:0 26px 14px;font-size:11px;letter-spacing:3px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:12px;}
+nav.toc a{display:block;padding:7px 26px;color:#c9d3dc;text-decoration:none;font-size:12.5px;line-height:1.4;border-left:3px solid transparent;}
+nav.toc a:hover{background:rgba(54,153,218,.14);color:var(--white);border-left-color:var(--lt-blue);}
+nav.toc a .n{color:var(--lt-blue);font-weight:bold;margin-right:8px;}
+main{padding:56px 64px 80px;max-width:1060px;}
+
+/* ============ SECTION STRUCTURE ============ */
+section{margin-bottom:64px;}
+.sec-eyebrow{font-size:11px;letter-spacing:4px;color:var(--blue);text-transform:uppercase;font-weight:bold;margin-bottom:8px;}
+h2{font-size:30px;color:var(--pavement);margin-bottom:14px;line-height:1.2;}
+h3{font-size:19px;color:var(--pavement);margin:26px 0 10px;}
+h4{font-size:15px;color:var(--blue);margin:20px 0 8px;text-transform:uppercase;letter-spacing:1px;}
+p{margin-bottom:13px;max-width:860px;}
+strong{color:var(--pavement);}
+em{color:var(--slate);}
+ul,ol{margin:0 0 14px 24px;max-width:840px;}
+li{margin-bottom:7px;}
+.lead{font-size:17px;color:var(--slate);line-height:1.7;max-width:860px;margin-bottom:20px;}
+
+/* ============ COMPONENTS ============ */
+.callout{border-left:4px solid var(--blue);background:var(--tint-blue);padding:16px 20px;margin:18px 0;max-width:860px;}
+.callout .c-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:6px;}
+.callout.warn{border-left-color:var(--sev-med);background:#FDF3E7;}
+.callout.warn .c-label{color:var(--sev-med);}
+.callout.key{border-left-color:var(--deep-blue);background:var(--tint-stone);}
+.callout.key .c-label{color:var(--deep-blue);}
+
+.xref{display:inline-block;background:var(--tint-blue);color:var(--blue);font-size:11px;font-weight:bold;letter-spacing:1px;padding:2px 10px;border:1px solid var(--lt-blue);border-radius:10px;white-space:nowrap;}
+
+table{border-collapse:collapse;width:100%;max-width:900px;margin:16px 0 22px;font-size:13.5px;}
+th{background:var(--pavement);color:var(--white);text-align:left;padding:10px 14px;font-size:11px;letter-spacing:2px;text-transform:uppercase;}
+td{padding:10px 14px;border:1px solid var(--rule);vertical-align:top;}
+tr:nth-child(even) td{background:var(--tint-blue);}
+table.neutral tr:nth-child(even) td{background:var(--tint-stone);}
+td .mono{font-family:var(--mono);font-size:12.5px;color:var(--deep-blue);font-weight:bold;}
+
+.stage-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0;}
+.stage{background:var(--tint-stone);border-top:4px solid var(--lt-blue);padding:14px;font-size:12.5px;}
+.stage .s-num{font-size:22px;font-weight:bold;color:var(--lt-blue);font-style:italic;}
+.stage .s-title{font-weight:bold;margin:6px 0 6px;color:var(--pavement);font-size:13px;}
+
+.scenario{border:1px solid var(--rule);border-left:6px solid var(--blue);padding:20px 24px;margin:22px 0;max-width:900px;background:var(--white);}
+.scenario.adv{border-left-color:var(--deep-blue);}
+.scenario .sc-tag{display:inline-block;font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);padding:3px 12px;margin-bottom:10px;}
+.scenario.adv .sc-tag{background:var(--deep-blue);}
+.scenario h3{margin-top:4px;}
+
+.worked{background:var(--tint-stone);border:1px solid var(--rule);padding:26px 30px;margin:24px 0;max-width:920px;}
+.worked .w-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);display:inline-block;padding:4px 14px;margin-bottom:14px;}
+.worked .w-step{display:flex;gap:16px;margin-bottom:14px;}
+.worked .w-step .n{flex:0 0 34px;height:34px;border-radius:50%;background:var(--blue);color:var(--white);font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.worked .w-step .t{flex:1;font-size:14px;}
+.math{font-family:var(--mono);background:var(--white);border:1px solid var(--rule);padding:12px 16px;font-size:13px;color:var(--deep-blue);margin:10px 0;display:block;overflow-x:auto;}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0;max-width:920px;}
+.kpi{background:var(--white);border:1px solid var(--rule);border-top:4px solid var(--blue);padding:16px;}
+.kpi .k-num{font-size:30px;font-weight:bold;color:var(--blue);line-height:1.1;}
+.kpi .k-cap{font-size:11.5px;color:var(--slate);margin-top:6px;line-height:1.4;}
+
+.glossary dt{font-weight:bold;color:var(--blue);margin-top:14px;font-size:14.5px;}
+.glossary dd{margin-left:0;font-size:13.5px;color:var(--pavement);max-width:840px;}
+
+.ref-block{border:1px solid var(--rule);padding:14px 18px;margin-bottom:10px;max-width:880px;background:var(--white);}
+.ref-block .r-num{color:var(--blue);font-weight:bold;margin-right:10px;}
+.ref-block .r-src{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--slate);}
+.ref-block .r-title{font-weight:bold;font-size:14px;margin:2px 0;}
+.ref-block .r-url{font-family:var(--mono);font-size:12px;color:var(--lt-blue);word-break:break-all;}
+
+/* ============ ANIMATED DIAGRAMS ============ */
+.anim-frame{border:1px solid var(--rule);background:var(--white);padding:22px 24px 14px;margin:22px 0;max-width:920px;}
+.anim-frame .a-title{font-size:11px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:4px;}
+.anim-frame .a-sub{font-size:12.5px;color:var(--slate);margin-bottom:14px;}
+.anim-frame svg{width:100%;height:auto;display:block;}
+.anim-frame .a-caption{font-size:11.5px;color:var(--slate);margin-top:10px;border-top:1px solid var(--rule);padding-top:8px;}
+.anim-badge{display:inline-block;font-size:9px;letter-spacing:2px;color:var(--white);background:var(--lt-blue);padding:2px 8px;margin-left:8px;vertical-align:middle;border-radius:8px;}
+
+/* packet dot travelling the request path */
+@keyframes pkt-req{
+  0%{transform:translate(0,0);opacity:0;}
+  4%{opacity:1;}
+  22%{transform:translate(170px,0);}
+  38%{transform:translate(340px,0);}
+  40%{transform:translate(340px,0);}
+  58%{transform:translate(510px,0);}
+  60%{transform:translate(510px,0);}
+  78%{transform:translate(680px,0);}
+  96%{opacity:1;}
+  100%{transform:translate(680px,0);opacity:0;}
+}
+@keyframes pkt-resp{
+  0%,50%{transform:translate(680px,42px);opacity:0;}
+  54%{opacity:1;}
+  70%{transform:translate(453px,42px);}
+  85%{transform:translate(227px,42px);}
+  96%{opacity:1;}
+  100%{transform:translate(0,42px);opacity:0;}
+}
+.pkt-req{animation:pkt-req 6s linear infinite;}
+.pkt-resp{animation:pkt-resp 6s linear infinite;}
+@keyframes node-pulse{0%,100%{stroke-width:1.5;}50%{stroke-width:3.5;}}
+.node-live rect{animation:node-pulse 3s ease-in-out infinite;}
+
+/* latency ladder bars grow */
+@keyframes bar-grow{from{width:0;}to{width:var(--bw);}}
+.lat-row{display:flex;align-items:center;gap:14px;margin-bottom:9px;max-width:920px;}
+.lat-row .l-label{flex:0 0 300px;font-size:12.5px;text-align:right;color:var(--pavement);}
+.lat-row .l-track{flex:1;background:var(--tint-stone);height:20px;position:relative;}
+.lat-row .l-bar{height:100%;background:var(--blue);width:var(--bw);animation:bar-grow 1.6s ease-out both;}
+.lat-row.hi .l-bar{background:var(--lt-blue);}
+.lat-row .l-val{flex:0 0 110px;font-family:var(--mono);font-size:12px;color:var(--deep-blue);font-weight:bold;}
+
+/* scaling stages cycle-highlight */
+@keyframes stage-cycle{0%,100%{background:var(--tint-stone);border-top-color:var(--stone);}12%,22%{background:var(--tint-blue);border-top-color:var(--blue);}}
+.scale-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0;}
+.scale-strip .st{background:var(--tint-stone);border-top:4px solid var(--stone);padding:12px;font-size:11.5px;animation:stage-cycle 12s ease-in-out infinite;}
+.scale-strip .st:nth-child(1){animation-delay:0s;}
+.scale-strip .st:nth-child(2){animation-delay:2s;}
+.scale-strip .st:nth-child(3){animation-delay:4s;}
+.scale-strip .st:nth-child(4){animation-delay:6s;}
+.scale-strip .st:nth-child(5){animation-delay:8s;}
+.scale-strip .st:nth-child(6){animation-delay:10s;}
+.scale-strip .st .t{font-weight:bold;font-size:12px;color:var(--pavement);margin-bottom:4px;}
+
+/* dataflow dash animation for pipeline lines */
+@keyframes dashflow{to{stroke-dashoffset:-40;}}
+.flowline{stroke:#3699DA;stroke-width:2.5;stroke-dasharray:7 5;animation:dashflow 1.4s linear infinite;fill:none;}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media print{
+  *{animation:none !important;}
+  nav.toc{display:none;}
+  .grid{display:block;}
+  main{padding:30px;}
+  .cover{page-break-after:always;}
+  section{page-break-inside:avoid;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr;}
+  nav.toc{position:static;height:auto;}
+  main{padding:32px 22px;}
+  .cover{padding:36px 26px;}
+  .cover-title{font-size:40px;}
+  .cover-meta{grid-template-columns:repeat(2,1fr);}
+  .stage-grid,.scale-strip,.kpi-row{grid-template-columns:repeat(2,1fr);}
+}
+
+/* ============ VOL 08 SPECIFIC ANIMATIONS ============ */
+/* circuit breaker cycles closed -> open -> half-open */
+@keyframes cb-closed{0%,30%{opacity:1;}36%,92%{opacity:.15;}100%{opacity:1;}}
+@keyframes cb-open{0%,32%{opacity:.15;}38%,66%{opacity:1;}72%,100%{opacity:.15;}}
+@keyframes cb-half{0%,68%{opacity:.15;}74%,92%{opacity:1;}98%,100%{opacity:.15;}}
+.cbc{animation:cb-closed 9s linear infinite;}
+.cbo{animation:cb-open 9s linear infinite;}
+.cbh{animation:cb-half 9s linear infinite;}
+/* cascade stopped by bulkhead */
+@keyframes casc1{0%,100%{opacity:0;}15%,85%{opacity:1;}}
+@keyframes casc2{0%,20%,100%{opacity:0;}35%,85%{opacity:1;}}
+@keyframes casc-stop{0%,40%,100%{opacity:0;}55%,85%{opacity:1;}}
+.c1{animation:casc1 7s linear infinite;}
+.c2{animation:casc2 7s linear infinite;}
+.cstop{animation:casc-stop 7s linear infinite;}
+
+/* ============ TECHNICAL FAMILY RE-SKIN (Fraunces · IBM Plex Sans · JetBrains Mono) ============ */
+:root{
+  --display:'Fraunces','Times New Roman',serif;
+  --body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;
+  --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+}
+body{font-family:var(--body);}
+.cover-volnum,.cover-title,h2,h3,.scenario h3,.worked h3,.kpi .k-num,.stage .s-num,.glossary dt{font-family:var(--display);}
+.cover-title{font-weight:400;letter-spacing:-0.005em;}
+.cover-volnum{font-weight:400;}
+h2,h3{font-weight:500;}
+.cover-subtitle{font-family:var(--display);font-style:italic;font-weight:400;}
+.lead{font-family:var(--display);font-style:italic;color:var(--slate);}
+.cover-series,.cover-vol-badge,.cover-meta .k,.cover-foot,.sec-eyebrow,h4,
+.callout .c-label,.anim-frame .a-title,.anim-badge,nav.toc .toc-title,
+nav.toc a .n,.scenario .sc-tag,.worked .w-label,.xref,.ref-block .r-src,
+.ref-block .r-url,th,thead th,td .mono,.math{font-family:var(--mono);}
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="cover-top">
+    <div class="cover-series">Self-Learning Primer Series &middot; System Design</div>
+    <div class="cover-vol-badge">Volume 08 &middot; of 14</div>
+  </div>
+  <div class="cover-mid">
+    <div class="cover-volnum">08</div>
+    <div class="cover-title">Reliability &amp; Resilience</div>
+    <div class="cover-subtitle">How systems fail well &mdash; containment, degradation, recovery, and proof</div>
+    <p class="cover-lead">Everything fails. Reliability engineering is not the pursuit of systems that don't &mdash; it is the design of systems whose failures are small, contained, survivable, and instructive. This volume assembles the toolkit the series has been foreshadowing: failure taxonomies, bulkheads and circuit breakers, load shedding, failover and disaster recovery, degraded modes designed in peacetime, and chaos engineering &mdash; the discipline of proving the design before production does.</p>
+    <div class="cover-throughline">Every design is a trade-off made explicit &mdash; scale nothing you can't observe, fail nothing you can't recover, and automate nothing you can't govern.</div>
+  </div>
+  <div>
+    <div class="cover-meta">
+      <div><div class="k">Volume</div><div class="v">08 of 14</div></div>
+      <div><div class="k">Domain</div><div class="v">System Design</div></div>
+      <div><div class="k">Audience</div><div class="v">Consultants &amp; Architects</div></div>
+      <div><div class="k">Version</div><div class="v">1.0 &middot; Jul 2026</div></div>
+      <div><div class="k">Reading Time</div><div class="v">~60 minutes</div></div>
+    </div>
+    <div class="cover-foot"><span>Self-Learning Primer Series</span><span>Scroll to begin &darr;</span></div>
+  </div>
+</div>
+
+<div class="grid">
+<nav class="toc">
+  <div class="toc-title">Contents</div>
+  <a href="#s01"><span class="n">01</span>How Systems Fail</a>
+  <a href="#s02"><span class="n">02</span>Containment &mdash; Bulkheads &amp; Blast Radius</a>
+  <a href="#s03"><span class="n">03</span>Circuit Breakers &amp; Load Shedding</a>
+  <a href="#s04"><span class="n">04</span>Redundancy &amp; Failover</a>
+  <a href="#s05"><span class="n">05</span>Disaster Recovery</a>
+  <a href="#s06"><span class="n">06</span>Designed Degradation</a>
+  <a href="#s07"><span class="n">07</span>Chaos Engineering &amp; Game Days</a>
+  <a href="#s08"><span class="n">08</span>Incidents as a Learning System</a>
+  <a href="#s09"><span class="n">09</span>Worked Example A &middot; Payment FMEA</a>
+  <a href="#s10"><span class="n">10</span>Worked Example B &middot; Screening Degraded Mode</a>
+  <a href="#s11"><span class="n">11</span>Worked Example C &middot; TM Disaster Recovery</a>
+  <a href="#s12"><span class="n">12</span>The Consultant's Lens</a>
+  <a href="#s13"><span class="n">13</span>Glossary</a>
+  <a href="#s14"><span class="n">14</span>References &amp; Reading Order</a>
+</nav>
+
+<main>
+
+<section id="s01">
+  <div class="sec-eyebrow">Section 01</div>
+  <h2>How Systems Fail</h2>
+  <p class="lead">Resilience design starts with an honest taxonomy. Systems rarely die of the failure everyone planned for; they die of correlated, partial, and self-amplified failures &mdash; the kinds redundancy alone doesn't touch.</p>
+  <table>
+    <tr><th>Failure class</th><th>Shape</th><th>Why redundancy alone fails</th></tr>
+    <tr><td><strong>Crash / loss</strong></td><td>A machine, zone, or process stops</td><td>It doesn't &mdash; this is the class redundancy handles. It's also the rarest interesting one.</td></tr>
+    <tr><td><strong>Grey failure</strong></td><td>Slow, flaky, partially wrong &mdash; alive enough to pass health checks, sick enough to hurt callers</td><td>Copies of a slow dependency are all slow; Vol 02's honest readiness checks and Section 03's breakers are the medicine</td></tr>
+    <tr><td><strong>Correlated failure</strong></td><td>The "independent" redundant parts share a dependency: config push, certificate expiry, DNS, one library's bug, one cloud service</td><td>Redundancy multiplied by a shared cause is still one failure. Diversity and staged rollout are the counters</td></tr>
+    <tr><td><strong>Cascade</strong></td><td>A local failure recruits its callers: retries amplify load, thread pools drain, queues back up &mdash; the failure travels</td><td>The system attacks itself; Vol 02's retry discipline and Section 02's containment exist for exactly this</td></tr>
+    <tr><td><strong>Overload</strong></td><td>Demand exceeds capacity; without shedding, everyone gets slow service, which is no service</td><td>More copies arrive too late (Vol 07's warm-up); Section 03's shedding chooses who suffers, deliberately</td></tr>
+    <tr><td><strong>Latent / dormant</strong></td><td>The broken failover, the expired runbook, the backup that never restored</td><td>Discovered exactly when needed &mdash; unless Section 07's rehearsals discover it first</td></tr>
+  </table>
+  <div class="callout key">
+    <div class="c-label">The organizing idea</div>
+    Vol 01 said availability composes multiplicatively down a chain of dependencies &mdash; so resilience is won by <em>shortening chains, weakening coupling, and containing spread</em>, not by perfecting components. Every pattern in this volume is one of those three moves in mechanism form.
+  </div>
+</section>
+
+<section id="s02">
+  <div class="sec-eyebrow">Section 02</div>
+  <h2>Containment &mdash; Bulkheads &amp; Blast Radius <span class="anim-badge">Animated</span></h2>
+  <p class="lead">A bulkhead partitions resources so one failing thing cannot drain what everything else needs. The series has been building bulkheads since Vol 02's screening pools; here is the pattern named, generalized, and animated.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">Cascade, Interrupted</div>
+    <div class="a-sub">A slow dependency (right) begins consuming its caller's thread pool; the bulkhead cap stops the drain at the partition line &mdash; the payment path keeps its resources.</div>
+    <svg viewBox="0 0 860 230" xmlns="http://www.w3.org/2000/svg" aria-label="Animated cascade stopped by a bulkhead partition">
+      <g><rect x="60" y="40" width="200" height="150" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1.5"/>
+      <text x="160" y="64" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">CALLER SERVICE</text>
+      <rect x="80" y="80" width="70" height="90" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/>
+      <text x="115" y="100" font-family="Arial" font-size="9" fill="#404040" text-anchor="middle">pool A</text>
+      <text x="115" y="114" font-family="Arial" font-size="8.5" fill="#6D6E71" text-anchor="middle">payments</text>
+      <rect x="170" y="80" width="70" height="90" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/>
+      <text x="205" y="100" font-family="Arial" font-size="9" fill="#404040" text-anchor="middle">pool B</text>
+      <text x="205" y="114" font-family="Arial" font-size="8.5" fill="#6D6E71" text-anchor="middle">reporting</text>
+      <line x1="160" y1="80" x2="160" y2="170" stroke="#404040" stroke-width="3"/>
+      <text x="160" y="205" font-family="Arial" font-size="9" fill="#404040" text-anchor="middle">bulkhead: separate, capped pools</text></g>
+      <g><rect x="620" y="75" width="170" height="80" fill="#F0F0F1" stroke="#A7A9AC" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <text x="705" y="105" font-family="Arial" font-size="11" font-weight="bold" fill="#6D6E71" text-anchor="middle">REPORTING DB</text>
+      <text x="705" y="122" font-family="Arial" font-size="9" fill="#C0392B" text-anchor="middle">&#10007; degraded &mdash; 30s responses</text></g>
+      <line x1="240" y1="125" x2="620" y2="115" stroke="#D6DCEA" stroke-width="2"/>
+      <g class="c1"><circle cx="330" cy="122" r="6" fill="#6D6E71"/><text x="330" y="105" font-family="Arial" font-size="8.5" fill="#6D6E71" text-anchor="middle">stuck call</text></g>
+      <g class="c2"><circle cx="430" cy="120" r="6" fill="#6D6E71"/><text x="430" y="103" font-family="Arial" font-size="8.5" fill="#6D6E71" text-anchor="middle">stuck call</text></g>
+      <g class="cstop"><rect x="248" y="78" width="120" height="26" fill="#E67E22"/><text x="308" y="95" font-family="Arial" font-size="9.5" font-weight="bold" fill="#FFFFFF" text-anchor="middle">POOL B AT CAP</text></g>
+      <text x="410" y="180" font-family="Arial" font-size="10" fill="#6D6E71">Pool B saturates and rejects fast &mdash; pool A never donates a thread to the reporting incident.</text>
+    </svg>
+    <div class="a-caption">Without the partition, every stuck 30-second call holds a shared thread until the whole caller is a queue of waiting threads &mdash; the classic cascade. Amber marks the semantic saturation state.</div>
+  </div>
+
+  <ul>
+    <li><strong>Bulkhead anything shared:</strong> thread/connection pools per dependency, per-tenant quotas, per-class rate limits, dedicated consumer pools (Vol 05's rescreen design), separate clusters for critical vs. bulk work &mdash; and, at the top of the ladder, Vol 07's cells, where the bulkhead is the whole stack.</li>
+    <li><strong>Size bulkheads from budgets:</strong> the payment pool's cap comes from Vol 02's deadline arithmetic (in-flight = rate &times; timeout), not from a default. An unsized bulkhead is a suggestion.</li>
+    <li><strong>Shuffle-sharding, the elegant refinement:</strong> assign each tenant a random small subset of instances; two tenants rarely share their whole subset, so one poisonous tenant degrades a combinatorial sliver rather than a full shard &mdash; blast-radius reduction almost for free.</li>
+  </ul>
+</section>
+
+<section id="s03">
+  <div class="sec-eyebrow">Section 03</div>
+  <h2>Circuit Breakers &amp; Load Shedding <span class="anim-badge">Animated</span></h2>
+  <p class="lead">Bulkheads contain the damage of waiting; breakers stop the waiting. A circuit breaker watches a dependency's failures and, past a threshold, fails calls immediately &mdash; giving the sick dependency air and the caller its threads back.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">Breaker States</div>
+    <div class="a-sub">Closed (normal) &rarr; failures exceed threshold &rarr; Open (fail fast, no calls) &rarr; cool-off &rarr; Half-open (probe trickle) &rarr; success closes it, failure re-opens.</div>
+    <svg viewBox="0 0 860 190" xmlns="http://www.w3.org/2000/svg" aria-label="Animated circuit breaker state cycle">
+      <g class="cbc"><rect x="80" y="50" width="200" height="90" fill="#E6F2FA" stroke="#007CC3" stroke-width="2"/>
+      <text x="180" y="82" font-family="Arial" font-size="13" font-weight="bold" fill="#404040" text-anchor="middle">CLOSED</text>
+      <text x="180" y="102" font-family="Arial" font-size="9.5" fill="#6D6E71" text-anchor="middle">calls flow &middot; failures counted</text>
+      <text x="180" y="118" font-family="Arial" font-size="9.5" fill="#6D6E71" text-anchor="middle">in a rolling window</text></g>
+      <g class="cbo"><rect x="330" y="50" width="200" height="90" fill="#FDF3E7" stroke="#E67E22" stroke-width="2"/>
+      <text x="430" y="82" font-family="Arial" font-size="13" font-weight="bold" fill="#404040" text-anchor="middle">OPEN</text>
+      <text x="430" y="102" font-family="Arial" font-size="9.5" fill="#6D6E71" text-anchor="middle">fail fast &middot; fallback serves</text>
+      <text x="430" y="118" font-family="Arial" font-size="9.5" fill="#6D6E71" text-anchor="middle">dependency gets air</text></g>
+      <g class="cbh"><rect x="580" y="50" width="200" height="90" fill="#E6F2FA" stroke="#3699DA" stroke-width="2" stroke-dasharray="6 4"/>
+      <text x="680" y="82" font-family="Arial" font-size="13" font-weight="bold" fill="#404040" text-anchor="middle">HALF-OPEN</text>
+      <text x="680" y="102" font-family="Arial" font-size="9.5" fill="#6D6E71" text-anchor="middle">probe trickle &middot; success closes</text>
+      <text x="680" y="118" font-family="Arial" font-size="9.5" fill="#6D6E71" text-anchor="middle">failure re-opens</text></g>
+      <line x1="280" y1="95" x2="330" y2="95" stroke="#A7A9AC" stroke-width="2"/>
+      <line x1="530" y1="95" x2="580" y2="95" stroke="#A7A9AC" stroke-width="2"/>
+      <text x="180" y="170" font-family="Arial" font-size="9.5" fill="#6D6E71" text-anchor="middle">threshold: error rate + volume floor</text>
+      <text x="680" y="170" font-family="Arial" font-size="9.5" fill="#6D6E71" text-anchor="middle">avoids retry-storming a recovering service</text>
+    </svg>
+    <div class="a-caption">The states pulse in cycle order. The breaker's real product is the <em>fallback decision it forces</em>: what do we serve when the dependency is officially down? That's Section 06's question.</div>
+  </div>
+
+  <ul>
+    <li><strong>Breakers complete the Vol 02 trio:</strong> timeouts bound each call, retries handle blips, breakers recognize sustained sickness and stop paying the timeout tax per call. All three tuned together &mdash; a breaker over untimed calls protects nothing.</li>
+    <li><strong>Load shedding is the inbound twin:</strong> past saturation, serving everyone slowly is serving no one &mdash; shed by priority (Vol 05's peacetime-signed order: analytics first, decision paths last), authenticate the shed with fast clean errors (<span style="font-family:var(--mono);">429</span> + retry-after), and shed <em>early</em> in the request's life, before it has consumed the resources you're protecting.</li>
+    <li><strong>Fail open or fail closed is a business decision wearing an engineering costume:</strong> screening down &rarr; hold payments (fail closed &mdash; Vol 04's watchlist rule) but fraud-scoring down &rarr; a stand-in rules floor may proceed (fail degraded). Each dependency in a decision path needs this answer written down before the incident, by the risk owner, not the on-call engineer at 3am.</li>
+  </ul>
+</section>
+
+<section id="s04">
+  <div class="sec-eyebrow">Section 04</div>
+  <h2>Redundancy &amp; Failover</h2>
+  <p class="lead">Redundancy is spare capacity with a promotion plan. The plan &mdash; detection, decision, promotion, fencing &mdash; is the part that fails, which is why Vol 03 called failover a designed procedure.</p>
+  <table class="neutral">
+    <tr><th>Posture</th><th>Mechanism</th><th>Failover time</th><th>Cost &amp; catch</th></tr>
+    <tr><td><strong>Active&ndash;passive (cold/warm)</strong></td><td>Standby promoted on failure</td><td>Minutes (warm) to hours (cold)</td><td>Cheapest; the standby rots unless exercised (Section 07)</td></tr>
+    <tr><td><strong>Active&ndash;passive (hot)</strong></td><td>Synchronized standby, automated promotion</td><td>Seconds</td><td>Promotion logic is itself a consensus problem (Vol 06); fencing prevents split-brain</td></tr>
+    <tr><td><strong>Active&ndash;active</strong></td><td>All nodes serve; failure = capacity loss, not outage</td><td>~Zero</td><td>Requires statelessness (Vol 07) or the conflict answers of Vol 06; N+1 sizing so survivors absorb the load</td></tr>
+  </table>
+  <ul>
+    <li><strong>The N+1 arithmetic people skip:</strong> active-active across 3 nodes at 80% utilization does not survive a node loss (2 &times; 100% &lt; 3 &times; 80%). Redundancy without headroom is a diagram, not a capability.</li>
+    <li><strong>Correlated-failure hygiene (Section 01):</strong> spread across zones, stagger config and cert rollouts, diversify what's cheap to diversify (DNS, time sources), and treat the shared cloud dependency list as a risk register &mdash; the resilience statement should name what a single-provider event does to you.</li>
+    <li><strong>Failback is a second procedure:</strong> returning to the primary after repair &mdash; often skipped in the plan, always needed in life, and the moment most likely to cause the <em>second</em> outage.</li>
+  </ul>
+</section>
+
+<section id="s05">
+  <div class="sec-eyebrow">Section 05</div>
+  <h2>Disaster Recovery</h2>
+  <p class="lead">DR is failover at the scope of a whole site, region, or platform &mdash; governed by two numbers per system that the business chooses and the architecture then earns: RPO (data you may lose) and RTO (time you may be down).</p>
+  <ul>
+    <li><strong>Tier the estate, don't blanket it:</strong> payment orchestration and the case store carry RPO=0 (Vol 03/06's synchronous postures) and RTO in minutes; analytics projections rebuild from the backbone (Vol 05's replay &mdash; a DR asset hiding in plain sight) and can carry hours. One-size DR is either unaffordable or dishonest.</li>
+    <li><strong>Backups are claims until restored:</strong> the control is a timed, evidenced restore drill &mdash; including the "small print" dependencies: key material, secrets, IAM, DNS, and the runbook's assumption that someone with access is awake.</li>
+    <li><strong>Ransomware changed the shape:</strong> DR now includes an isolated, immutable copy (Vol 03's WORM posture, applied to backups) with offline or logically air-gapped controls &mdash; a replica that faithfully replicates the encryption event is not recovery.</li>
+    <li><strong>Regulatory framing to leverage:</strong> operational-resilience regimes ask firms to set impact tolerances for important business services and prove they can stay within them through severe-but-plausible scenarios &mdash; which is exactly this volume's toolkit with a governance wrapper. Use the regime as the budget argument for the drills.</li>
+  </ul>
+</section>
+
+<section id="s06">
+  <div class="sec-eyebrow">Section 06</div>
+  <h2>Designed Degradation</h2>
+  <p class="lead">Between "everything works" and "we are down" lies the territory where resilient systems earn their keep: reduced service, chosen in advance. A degraded mode is a product decision, specified like a feature &mdash; because during an incident, it <em>is</em> the product.</p>
+  <ul>
+    <li><strong>Specify each mode fully:</strong> trigger (breaker open, dependency SLO breach), behaviour (what's served, from where, marked how), user communication, exit criteria, and owner. "We'll figure it out" is a mode too &mdash; the worst one.</li>
+    <li><strong>The FS catalogue:</strong> stand-in authorization limits when the primary decisioning is dark; serve cached risk tiers marked stale-with-timestamp for non-critical flows (Vol 04's versioned entries make "how stale" answerable); queue-and-acknowledge instead of reject (Vol 02's payment degraded mode); read-only mode while writes recover; manual-review overflow when auto-decisioning sheds.</li>
+    <li><strong>Degraded modes are compliance objects in this domain:</strong> a stand-in limit is a risk acceptance; queued screening is a documented deviation with a catch-up procedure (Vol 05's rescreen machinery, repurposed). The mode catalogue belongs in the control framework, versioned and signed &mdash; the difference between "resilient" and "improvised" is who approved it and when.</li>
+  </ul>
+</section>
+
+<section id="s07">
+  <div class="sec-eyebrow">Section 07</div>
+  <h2>Chaos Engineering &amp; Game Days</h2>
+  <p class="lead">Every mechanism so far is a hypothesis until exercised. Chaos engineering injects controlled failure to test the hypotheses; game days rehearse the humans. Together they are how latent failures (Section 01's last class) get found on your schedule instead of the incident's.</p>
+  <ul>
+    <li><strong>Method, not mayhem:</strong> steady-state metric defined &rarr; hypothesis ("killing one cache node does not breach checkout SLO") &rarr; smallest experiment that tests it &rarr; blast radius capped and abort trigger armed &rarr; run, observe, fix, re-run. Production is the eventual venue <em>because</em> that's where the truth lives &mdash; earned gradually via staging first and cell-scoped experiments (Vol 07's cells shine here).</li>
+    <li><strong>The FS starter set, mapped to this series:</strong> kill a cache node under load (Vol 04's avalanche defences), stall a replica (Vol 06's bounded-staleness routing), open the screening breaker (this volume's Worked B), drop a zone (Section 04's N+1 arithmetic), restore the case store from backup with a stopwatch (Section 05's evidence).</li>
+    <li><strong>Game days test the socio-technical system:</strong> paging, escalation, decision authority ("who can invoke the stand-in limits?"), and communications &mdash; the components that fail most often and appear on no architecture diagram.</li>
+  </ul>
+</section>
+
+<section id="s08">
+  <div class="sec-eyebrow">Section 08</div>
+  <h2>Incidents as a Learning System</h2>
+  <p class="lead">Incidents are unplanned investments; the return is learning. The practices that extract it are blameless in tone and specific in output.</p>
+  <ul>
+    <li><strong>During:</strong> clear command roles (incident lead &ne; hands-on-keyboard &ne; communications), a single timeline of record, and pre-delegated authority for the expensive calls (shed, degrade, fail over) &mdash; the peacetime signatures this volume keeps demanding pay out here.</li>
+    <li><strong>After:</strong> blameless post-incident review focused on contributing conditions rather than culprit-hunting &mdash; "why did the system make this action reasonable?" beats "who typed it". Outputs are tracked engineering changes and at least one detection improvement (<em>how would we see this sooner?</em> &mdash; Vol 09's question).</li>
+    <li><strong>The metrics that matter</strong> are distributional, not trophy numbers: time-to-detect and time-to-mitigate trends, recurrence of contributing conditions, action-item completion age. A wall of green MTTR dashboards with repeating root causes is theatre.</li>
+  </ul>
+</section>
+
+<section id="s09">
+  <div class="sec-eyebrow">Section 09</div>
+  <h2>Worked Example A &middot; Payment Platform FMEA</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Failure Analysis</span>
+    <h3>The brief</h3>
+    <p>Run a lightweight failure-modes analysis on the cellularized payment platform (Vol 07, Worked C): router, cells (API + orchestrator + store + outbox), shared scheme connectivity, and the Vol 05 backbone. For each: what breaks, what the blast radius is, and which mechanism answers it.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Cell router (the shared-fate component).</strong> Failure = platform-wide by definition &rarr; it gets the maximum treatment: active-active behind anycast, config-only changes with staged rollout (correlated-failure hygiene), and a static-fallback routing table cached at the gateways so even a dead router serves last-known-good assignments. Grey-failure watch: routing latency SLO with its own breaker at callers.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>A cell's orchestrator/store.</strong> Blast radius: that cell's ~7% of clients (the Vol 07 dividend). In-cell posture: hot standby store (RPO=0, Vol 06's signature), orchestrator recovery by state reload + idempotent re-issue. Cell-level SLO breach &rarr; automated deploy rollback (deploys are the leading cause; the wave process is the control).</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Scheme connectivity (the deliberate singleton).</strong> Failure = no submissions, all cells. Mechanism: the Vol 02 degraded mode formalized &mdash; queue-and-acknowledge with client-visible <span style="font-family:var(--mono);">queued_scheme_outage</span> state, bounded queue with depth alerting, and the business-signed cutoff policy (at what depth/age do we stop accepting?). Fail-open/closed decision: accept-and-queue (signed by payments risk, dated).</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>The backbone.</strong> Broker quorum loss &rarr; outbox relays pause (the outbox now proves its worth: nothing is lost, publication merely lags); consumers idle. Detection consumer's lag SLA breach cascades to the TM control &mdash; noted as a cross-system dependency for Worked C. Recovery = replay from committed offsets; the drill (Section 07) times it.</div></div>
+    <div class="w-step"><div class="n">5</div><div class="t"><strong>The artefact.</strong> A one-page failure-mode register: component &times; failure class (Section 01's taxonomy) &times; blast radius &times; mechanism &times; last-exercised date. The last column is the honest one &mdash; anything reading "never" is Section 01's latent class, scheduled for the next game day.</div></div>
+  </div>
+</section>
+
+<section id="s10">
+  <div class="sec-eyebrow">Section 10</div>
+  <h2>Worked Example B &middot; The Screening Degraded Mode</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Degradation Design</span>
+    <h3>The brief</h3>
+    <p>Design the full degraded-mode specification for screening (the series' hardest dependency: fail-closed by policy, in the payment path's latency budget). The naive answer &mdash; "screening down, payments stop" &mdash; costs millions per hour. Do better without breaking the control.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Decompose "down" (Section 01's grey-failure lesson).</strong> Three distinct states, three responses: <em>slow</em> (p99 breach, serving correctly) &rarr; bulkheaded pools + breaker on the slow pool only, fast pool unaffected (Vol 02 Worked B's structure earning again); <em>stale</em> (index &gt;90 min &mdash; Vol 04's bound) &rarr; fail closed per policy; <em>dark</em> (breaker open, no service) &rarr; the designed mode below.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>The dark mode: hold, don't reject.</strong> Payments route to <span style="font-family:var(--mono);">screening_hold</span> (a state the API has carried since Vol 02 &mdash; design foresight paying out): accepted, funds reserved (the saga pauses pre-pivot, Vol 06), <em>nothing submitted to scheme unscreened</em>. The control's letter and spirit hold; the client experience degrades from "instant" to "accepted, pending" &mdash; a communicated, bounded promise.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Bound the hold, then the catch-up.</strong> Hold budget: 2 hours (signed: treasury for liquidity, compliance for control, product for client comms &mdash; three signatures, one page). Recovery: held instructions drain through the rescreen machinery (Vol 05 Worked C's bounded-rate pool) in submission order, oldest first, with the same completion-report evidence.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Rehearse the human half.</strong> Game day: breaker forced open in production for one cell (Vol 07's scoping) for 10 minutes &mdash; verifies hold accumulation, client notifications, dashboard truth, and that the duty manager knows they own the 2-hour escalation. Finding from the first run, predictably: the notification template didn't exist. Now it does &mdash; that is the point.</div></div>
+  </div>
+</section>
+
+<section id="s11">
+  <div class="sec-eyebrow">Section 11</div>
+  <h2>Worked Example C &middot; TM Disaster Recovery</h2>
+  <div class="scenario adv">
+    <span class="sc-tag">Scenario &middot; DR Design</span>
+    <h3>The brief</h3>
+    <p>Define the DR posture for the transaction monitoring platform (backbone + detection + event store + case store) against a regional loss. The compliance constraint: monitoring coverage gaps must be bounded, measured, and reported. Budget is finite &mdash; tier it.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Set the numbers by component, from the control (Section 05).</strong> Case store: RPO=0 / RTO 15 min (decisions and SARs cannot vanish &mdash; the Vol 03 posture was DR-ready by design). Event store: RPO &le;5 min (async cross-region replication of the quorum store) / RTO 1 h. Backbone: RPO=0 <em>logically</em> &mdash; producers' outboxes hold unpublished events (the pattern's quiet DR dividend); broker cluster rebuilt or failed over in RTO 1 h. Detection compute: stateless-plus-checkpoints (Vol 07), RTO 30 min in the secondary region.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>The coverage-gap ledger.</strong> During failover, events keep accumulating at sources (outboxes) &mdash; so the "gap" is detection <em>delay</em>, not detection <em>loss</em>: the distinction that changes the regulatory conversation. Recovery drains the accumulated stream (Vol 05 replay); the completion report quantifies max detection delay experienced. Target stated in the control: severe-scenario detection delay &le;6 h, evidenced by drill.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>The drill that makes it true (Section 07).</strong> Annually: secondary region promoted with production-shaped replay at payday volumes, stopwatch on every RTO, restore of the case store from the immutable backup tier (ransomware posture), and the completion report generated for real. Findings register feeds the next quarter's backlog &mdash; the drill is the control test, filed as such.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>The board artefact.</strong> One table: component &times; RPO/RTO &times; mechanism &times; last drill result &times; residual risk. The residual column carries the honest entries &mdash; e.g. "simultaneous loss of both regions: not covered; assessed implausible, revisit annually" &mdash; because a DR statement with no residuals is the least credible document in the pack.</div></div>
+  </div>
+</section>
+
+<section id="s12">
+  <div class="sec-eyebrow">Section 12</div>
+  <h2>The Consultant's Lens</h2>
+  <p class="lead">Five questions that measure resilience as a capability rather than a diagram.</p>
+  <table>
+    <tr><th>#</th><th>The question</th><th>What it exposes</th></tr>
+    <tr><td>1</td><td>"For your most critical dependency: fail open or fail closed &mdash; and whose signature is on that?"</td><td>Whether the 3am decision is pre-made by the risk owner or improvised by on-call</td></tr>
+    <tr><td>2</td><td>"When did you last <em>exercise</em> a failover, restore a backup, and run a degraded mode? Show the evidence."</td><td>Latent failure inventory; the gap between posture and capability</td></tr>
+    <tr><td>3</td><td>"What's the blast radius of your worst single-component failure, as a fraction of customers?"</td><td>Containment architecture &mdash; or the platform-wide default</td></tr>
+    <tr><td>4</td><td>"Under 3&times; load, what gets shed first, and who agreed the order?"</td><td>Load-shedding by design; the peacetime business decision, again</td></tr>
+    <tr><td>5</td><td>"Take your last three incidents: what condition repeated?"</td><td>Whether incidents feed a learning system or a filing system</td></tr>
+  </table>
+</section>
+
+<section id="s13">
+  <div class="sec-eyebrow">Section 13</div>
+  <h2>Glossary</h2>
+  <dl class="glossary">
+    <dt>Blast radius</dt><dd>The fraction of customers, data, or function affected by a given failure; the quantity containment architecture minimizes.</dd>
+    <dt>Bulkhead</dt><dd>Resource partitioning (pools, quotas, cells) preventing one failing consumer from draining shared capacity.</dd>
+    <dt>Cascade</dt><dd>Failure amplified and propagated by the system's own coupling &mdash; retries, drained pools, backed-up queues.</dd>
+    <dt>Chaos engineering</dt><dd>Hypothesis-driven controlled failure injection verifying resilience mechanisms before incidents do.</dd>
+    <dt>Circuit breaker</dt><dd>Per-dependency state machine (closed/open/half-open) converting sustained failure into fast failure plus fallback.</dd>
+    <dt>Correlated failure</dt><dd>Simultaneous failure of nominally redundant parts via a shared dependency or change.</dd>
+    <dt>Degraded mode</dt><dd>A pre-specified reduced-service state with trigger, behaviour, communication, exit, and owner.</dd>
+    <dt>Error budget</dt><dd>The unreliability an SLO permits, spent deliberately (Vol 01); incident learning keeps it honest.</dd>
+    <dt>Failover / failback</dt><dd>Promotion of redundant capacity on failure; the return procedure after repair &mdash; both designed, both drilled.</dd>
+    <dt>Fencing</dt><dd>Mechanisms ensuring a deposed leader cannot keep acting &mdash; split-brain prevention's enforcement arm.</dd>
+    <dt>Game day</dt><dd>Rehearsal of an incident scenario exercising humans, runbooks, and authority as well as systems.</dd>
+    <dt>Grey failure</dt><dd>Partial, slow, or intermittent failure that passes health checks while degrading callers.</dd>
+    <dt>Load shedding</dt><dd>Deliberate rejection of lower-priority work under saturation, per a pre-agreed order.</dd>
+    <dt>RPO / RTO</dt><dd>Recovery point and time objectives &mdash; business-chosen loss and downtime bounds the architecture must earn.</dd>
+    <dt>Shuffle-sharding</dt><dd>Random small per-tenant instance subsets making full overlap between tenants combinatorially rare.</dd>
+  </dl>
+</section>
+
+<section id="s14">
+  <div class="sec-eyebrow">Section 14</div>
+  <h2>References &amp; Reading Order</h2>
+  <p class="lead">Order: 1&ndash;2 for the engineering canon, 3&ndash;5 for patterns and practice, 6&ndash;7 for chaos and learning.</p>
+  <div class="ref-block"><span class="r-num">01</span><span class="r-src">Google SRE</span><div class="r-title">Site Reliability Engineering &amp; The SRE Workbook &mdash; error budgets, load shedding, managing incidents</div><div class="r-url">sre.google/books</div></div>
+  <div class="ref-block"><span class="r-num">02</span><span class="r-src">Nygard &middot; Pragmatic</span><div class="r-title">Release It! (2nd ed.) &mdash; bulkheads, breakers, and stability antipatterns, from production scar tissue</div><div class="r-url">pragprog.com/titles/mnee2/release-it-second-edition</div></div>
+  <div class="ref-block"><span class="r-num">03</span><span class="r-src">AWS Builders' Library</span><div class="r-title">Using Load Shedding to Avoid Overload &amp; Implementing Health Checks</div><div class="r-url">aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload</div></div>
+  <div class="ref-block"><span class="r-num">04</span><span class="r-src">Huang et al.</span><div class="r-title">Gray Failure: The Achilles' Heel of Cloud-Scale Systems</div><div class="r-url">microsoft.com/en-us/research/publication/gray-failure-achilles-heel-cloud-scale-systems</div></div>
+  <div class="ref-block"><span class="r-num">05</span><span class="r-src">Bank of England / PRA</span><div class="r-title">Operational Resilience: Impact Tolerances for Important Business Services (SS1/21)</div><div class="r-url">bankofengland.co.uk/prudential-regulation/publication/2021/march/operational-resilience-impact-tolerances-important-business-services</div></div>
+  <div class="ref-block"><span class="r-num">06</span><span class="r-src">Basiri et al. &middot; Netflix</span><div class="r-title">Chaos Engineering (the principles paper) &amp; principlesofchaos.org</div><div class="r-url">arxiv.org/abs/1702.05843</div></div>
+  <div class="ref-block"><span class="r-num">07</span><span class="r-src">Allspaw</span><div class="r-title">Blameless PostMortems and a Just Culture</div><div class="r-url">codeascraft.com/2012/05/22/blameless-postmortems</div></div>
+  <div class="callout" style="margin-top:20px;">
+    <div class="c-label">Next in the series</div>
+    <strong>Volume 09 &middot; Observability &amp; Performance</strong> &mdash; seeing what's happening: metrics, logs, and traces as one discipline, SLOs in practice, capacity planning, and performance work that starts from measurement.
+  </div>
+</section>
+
+<div style="border-top:1px solid var(--rule);padding-top:18px;margin-top:40px;font-size:11px;color:var(--slate);letter-spacing:2px;text-transform:uppercase;">
+  System Design Series &middot; Vol 08 of 14 &middot; Reliability &amp; Resilience
+</div>
+
+</main>
+</div>
+<footer style="background:#182534;color:#A7A9AC;padding:26px 40px;font-size:12px;letter-spacing:1px;text-align:center;font-family:var(--mono,'JetBrains Mono',monospace);">Infosys Consulting&nbsp;·&nbsp;System Design Series&nbsp;·&nbsp;Vol. 08 of 14 — Reliability &amp; Resilience&nbsp;·&nbsp;<a href="index.html" style="color:#3699DA;text-decoration:none;">Series index →</a></footer>
+</body>
+</html>

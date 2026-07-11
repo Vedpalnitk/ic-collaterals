@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>System Design Series · Vol 05 · Messaging & Streaming</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&family=IBM+Plex+Sans:ital,wght@0,300..700;1,300..700&family=JetBrains+Mono:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --deep-blue:#182534; --blue:#007CC3; --lt-blue:#3699DA; --pavement:#404040;
+  --stone:#A7A9AC; --slate:#6D6E71; --tint-blue:#E6F2FA; --tint-stone:#F0F0F1;
+  --rule:#D6DCEA; --white:#FFFFFF;
+  --sev-high:#C0392B; --sev-med:#E67E22; --sev-low:#27AE60;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:Arial,Helvetica,sans-serif;color:var(--pavement);background:var(--white);font-size:15px;line-height:1.65;}
+
+/* ============ COVER PAGE ============ */
+.cover{min-height:100vh;background:var(--deep-blue);color:var(--white);display:flex;flex-direction:column;justify-content:space-between;padding:56px 72px;page-break-after:always;}
+.cover-top{display:flex;justify-content:space-between;align-items:flex-start;}
+.cover-series{font-size:12px;letter-spacing:4px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;}
+.cover-vol-badge{font-size:12px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;}
+.cover-mid{margin:40px 0;}
+.cover-volnum{font-size:110px;font-weight:bold;color:var(--lt-blue);line-height:1;opacity:.9;}
+.cover-title{font-size:64px;font-weight:bold;line-height:1.08;margin:18px 0 14px;max-width:900px;}
+.cover-subtitle{font-size:22px;color:var(--lt-blue);font-weight:bold;margin-bottom:22px;}
+.cover-lead{font-size:16px;color:#c9d3dc;max-width:760px;line-height:1.7;}
+.cover-throughline{margin-top:26px;padding:16px 22px;border-left:4px solid var(--lt-blue);background:rgba(54,153,218,.08);max-width:760px;font-size:15px;font-style:italic;color:#dbe6ef;}
+.cover-meta{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);margin-top:44px;}
+.cover-meta div{background:var(--deep-blue);padding:16px 18px;}
+.cover-meta .k{font-size:10px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;margin-bottom:6px;}
+.cover-meta .v{font-size:14px;font-weight:bold;color:var(--white);}
+.cover-foot{display:flex;justify-content:space-between;align-items:center;margin-top:40px;font-size:12px;color:var(--stone);letter-spacing:2px;text-transform:uppercase;}
+
+/* ============ LAYOUT GRID ============ */
+.grid{display:grid;grid-template-columns:280px 1fr;min-height:100vh;}
+nav.toc{background:var(--deep-blue);color:var(--white);padding:36px 0;position:sticky;top:0;height:100vh;overflow-y:auto;}
+nav.toc .toc-title{padding:0 26px 14px;font-size:11px;letter-spacing:3px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:12px;}
+nav.toc a{display:block;padding:7px 26px;color:#c9d3dc;text-decoration:none;font-size:12.5px;line-height:1.4;border-left:3px solid transparent;}
+nav.toc a:hover{background:rgba(54,153,218,.14);color:var(--white);border-left-color:var(--lt-blue);}
+nav.toc a .n{color:var(--lt-blue);font-weight:bold;margin-right:8px;}
+main{padding:56px 64px 80px;max-width:1060px;}
+
+/* ============ SECTION STRUCTURE ============ */
+section{margin-bottom:64px;}
+.sec-eyebrow{font-size:11px;letter-spacing:4px;color:var(--blue);text-transform:uppercase;font-weight:bold;margin-bottom:8px;}
+h2{font-size:30px;color:var(--pavement);margin-bottom:14px;line-height:1.2;}
+h3{font-size:19px;color:var(--pavement);margin:26px 0 10px;}
+h4{font-size:15px;color:var(--blue);margin:20px 0 8px;text-transform:uppercase;letter-spacing:1px;}
+p{margin-bottom:13px;max-width:860px;}
+strong{color:var(--pavement);}
+em{color:var(--slate);}
+ul,ol{margin:0 0 14px 24px;max-width:840px;}
+li{margin-bottom:7px;}
+.lead{font-size:17px;color:var(--slate);line-height:1.7;max-width:860px;margin-bottom:20px;}
+
+/* ============ COMPONENTS ============ */
+.callout{border-left:4px solid var(--blue);background:var(--tint-blue);padding:16px 20px;margin:18px 0;max-width:860px;}
+.callout .c-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:6px;}
+.callout.warn{border-left-color:var(--sev-med);background:#FDF3E7;}
+.callout.warn .c-label{color:var(--sev-med);}
+.callout.key{border-left-color:var(--deep-blue);background:var(--tint-stone);}
+.callout.key .c-label{color:var(--deep-blue);}
+
+.xref{display:inline-block;background:var(--tint-blue);color:var(--blue);font-size:11px;font-weight:bold;letter-spacing:1px;padding:2px 10px;border:1px solid var(--lt-blue);border-radius:10px;white-space:nowrap;}
+
+table{border-collapse:collapse;width:100%;max-width:900px;margin:16px 0 22px;font-size:13.5px;}
+th{background:var(--pavement);color:var(--white);text-align:left;padding:10px 14px;font-size:11px;letter-spacing:2px;text-transform:uppercase;}
+td{padding:10px 14px;border:1px solid var(--rule);vertical-align:top;}
+tr:nth-child(even) td{background:var(--tint-blue);}
+table.neutral tr:nth-child(even) td{background:var(--tint-stone);}
+td .mono{font-family:var(--mono);font-size:12.5px;color:var(--deep-blue);font-weight:bold;}
+
+.stage-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0;}
+.stage{background:var(--tint-stone);border-top:4px solid var(--lt-blue);padding:14px;font-size:12.5px;}
+.stage .s-num{font-size:22px;font-weight:bold;color:var(--lt-blue);font-style:italic;}
+.stage .s-title{font-weight:bold;margin:6px 0 6px;color:var(--pavement);font-size:13px;}
+
+.scenario{border:1px solid var(--rule);border-left:6px solid var(--blue);padding:20px 24px;margin:22px 0;max-width:900px;background:var(--white);}
+.scenario.adv{border-left-color:var(--deep-blue);}
+.scenario .sc-tag{display:inline-block;font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);padding:3px 12px;margin-bottom:10px;}
+.scenario.adv .sc-tag{background:var(--deep-blue);}
+.scenario h3{margin-top:4px;}
+
+.worked{background:var(--tint-stone);border:1px solid var(--rule);padding:26px 30px;margin:24px 0;max-width:920px;}
+.worked .w-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);display:inline-block;padding:4px 14px;margin-bottom:14px;}
+.worked .w-step{display:flex;gap:16px;margin-bottom:14px;}
+.worked .w-step .n{flex:0 0 34px;height:34px;border-radius:50%;background:var(--blue);color:var(--white);font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.worked .w-step .t{flex:1;font-size:14px;}
+.math{font-family:var(--mono);background:var(--white);border:1px solid var(--rule);padding:12px 16px;font-size:13px;color:var(--deep-blue);margin:10px 0;display:block;overflow-x:auto;}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0;max-width:920px;}
+.kpi{background:var(--white);border:1px solid var(--rule);border-top:4px solid var(--blue);padding:16px;}
+.kpi .k-num{font-size:30px;font-weight:bold;color:var(--blue);line-height:1.1;}
+.kpi .k-cap{font-size:11.5px;color:var(--slate);margin-top:6px;line-height:1.4;}
+
+.glossary dt{font-weight:bold;color:var(--blue);margin-top:14px;font-size:14.5px;}
+.glossary dd{margin-left:0;font-size:13.5px;color:var(--pavement);max-width:840px;}
+
+.ref-block{border:1px solid var(--rule);padding:14px 18px;margin-bottom:10px;max-width:880px;background:var(--white);}
+.ref-block .r-num{color:var(--blue);font-weight:bold;margin-right:10px;}
+.ref-block .r-src{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--slate);}
+.ref-block .r-title{font-weight:bold;font-size:14px;margin:2px 0;}
+.ref-block .r-url{font-family:var(--mono);font-size:12px;color:var(--lt-blue);word-break:break-all;}
+
+/* ============ ANIMATED DIAGRAMS ============ */
+.anim-frame{border:1px solid var(--rule);background:var(--white);padding:22px 24px 14px;margin:22px 0;max-width:920px;}
+.anim-frame .a-title{font-size:11px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:4px;}
+.anim-frame .a-sub{font-size:12.5px;color:var(--slate);margin-bottom:14px;}
+.anim-frame svg{width:100%;height:auto;display:block;}
+.anim-frame .a-caption{font-size:11.5px;color:var(--slate);margin-top:10px;border-top:1px solid var(--rule);padding-top:8px;}
+.anim-badge{display:inline-block;font-size:9px;letter-spacing:2px;color:var(--white);background:var(--lt-blue);padding:2px 8px;margin-left:8px;vertical-align:middle;border-radius:8px;}
+
+/* packet dot travelling the request path */
+@keyframes pkt-req{
+  0%{transform:translate(0,0);opacity:0;}
+  4%{opacity:1;}
+  22%{transform:translate(170px,0);}
+  38%{transform:translate(340px,0);}
+  40%{transform:translate(340px,0);}
+  58%{transform:translate(510px,0);}
+  60%{transform:translate(510px,0);}
+  78%{transform:translate(680px,0);}
+  96%{opacity:1;}
+  100%{transform:translate(680px,0);opacity:0;}
+}
+@keyframes pkt-resp{
+  0%,50%{transform:translate(680px,42px);opacity:0;}
+  54%{opacity:1;}
+  70%{transform:translate(453px,42px);}
+  85%{transform:translate(227px,42px);}
+  96%{opacity:1;}
+  100%{transform:translate(0,42px);opacity:0;}
+}
+.pkt-req{animation:pkt-req 6s linear infinite;}
+.pkt-resp{animation:pkt-resp 6s linear infinite;}
+@keyframes node-pulse{0%,100%{stroke-width:1.5;}50%{stroke-width:3.5;}}
+.node-live rect{animation:node-pulse 3s ease-in-out infinite;}
+
+/* latency ladder bars grow */
+@keyframes bar-grow{from{width:0;}to{width:var(--bw);}}
+.lat-row{display:flex;align-items:center;gap:14px;margin-bottom:9px;max-width:920px;}
+.lat-row .l-label{flex:0 0 300px;font-size:12.5px;text-align:right;color:var(--pavement);}
+.lat-row .l-track{flex:1;background:var(--tint-stone);height:20px;position:relative;}
+.lat-row .l-bar{height:100%;background:var(--blue);width:var(--bw);animation:bar-grow 1.6s ease-out both;}
+.lat-row.hi .l-bar{background:var(--lt-blue);}
+.lat-row .l-val{flex:0 0 110px;font-family:var(--mono);font-size:12px;color:var(--deep-blue);font-weight:bold;}
+
+/* scaling stages cycle-highlight */
+@keyframes stage-cycle{0%,100%{background:var(--tint-stone);border-top-color:var(--stone);}12%,22%{background:var(--tint-blue);border-top-color:var(--blue);}}
+.scale-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0;}
+.scale-strip .st{background:var(--tint-stone);border-top:4px solid var(--stone);padding:12px;font-size:11.5px;animation:stage-cycle 12s ease-in-out infinite;}
+.scale-strip .st:nth-child(1){animation-delay:0s;}
+.scale-strip .st:nth-child(2){animation-delay:2s;}
+.scale-strip .st:nth-child(3){animation-delay:4s;}
+.scale-strip .st:nth-child(4){animation-delay:6s;}
+.scale-strip .st:nth-child(5){animation-delay:8s;}
+.scale-strip .st:nth-child(6){animation-delay:10s;}
+.scale-strip .st .t{font-weight:bold;font-size:12px;color:var(--pavement);margin-bottom:4px;}
+
+/* dataflow dash animation for pipeline lines */
+@keyframes dashflow{to{stroke-dashoffset:-40;}}
+.flowline{stroke:#3699DA;stroke-width:2.5;stroke-dasharray:7 5;animation:dashflow 1.4s linear infinite;fill:none;}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media print{
+  *{animation:none !important;}
+  nav.toc{display:none;}
+  .grid{display:block;}
+  main{padding:30px;}
+  .cover{page-break-after:always;}
+  section{page-break-inside:avoid;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr;}
+  nav.toc{position:static;height:auto;}
+  main{padding:32px 22px;}
+  .cover{padding:36px 26px;}
+  .cover-title{font-size:40px;}
+  .cover-meta{grid-template-columns:repeat(2,1fr);}
+  .stage-grid,.scale-strip,.kpi-row{grid-template-columns:repeat(2,1fr);}
+}
+
+/* ============ VOL 05 SPECIFIC ANIMATIONS ============ */
+/* queue: message consumed and removed */
+@keyframes q-consume{0%{transform:translate(0,0);opacity:1;}35%{transform:translate(250px,0);opacity:1;}55%{transform:translate(250px,0);opacity:1;}75%{transform:translate(250px,0);opacity:0;}100%{opacity:0;}}
+.q-msg{animation:q-consume 5s linear infinite;}
+/* log: readers move along a fixed record trail */
+@keyframes log-reader-a{0%{transform:translate(0,0);}100%{transform:translate(430px,0);}}
+@keyframes log-reader-b{0%{transform:translate(0,0);}100%{transform:translate(430px,0);}}
+.log-ra{animation:log-reader-a 8s linear infinite;}
+.log-rb{animation:log-reader-b 12s linear infinite;}
+
+/* ============ TECHNICAL FAMILY RE-SKIN (Fraunces · IBM Plex Sans · JetBrains Mono) ============ */
+:root{
+  --display:'Fraunces','Times New Roman',serif;
+  --body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;
+  --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+}
+body{font-family:var(--body);}
+.cover-volnum,.cover-title,h2,h3,.scenario h3,.worked h3,.kpi .k-num,.stage .s-num,.glossary dt{font-family:var(--display);}
+.cover-title{font-weight:400;letter-spacing:-0.005em;}
+.cover-volnum{font-weight:400;}
+h2,h3{font-weight:500;}
+.cover-subtitle{font-family:var(--display);font-style:italic;font-weight:400;}
+.lead{font-family:var(--display);font-style:italic;color:var(--slate);}
+.cover-series,.cover-vol-badge,.cover-meta .k,.cover-foot,.sec-eyebrow,h4,
+.callout .c-label,.anim-frame .a-title,.anim-badge,nav.toc .toc-title,
+nav.toc a .n,.scenario .sc-tag,.worked .w-label,.xref,.ref-block .r-src,
+.ref-block .r-url,th,thead th,td .mono,.math{font-family:var(--mono);}
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="cover-top">
+    <div class="cover-series">Self-Learning Primer Series &middot; System Design</div>
+    <div class="cover-vol-badge">Volume 05 &middot; of 14</div>
+  </div>
+  <div class="cover-mid">
+    <div class="cover-volnum">05</div>
+    <div class="cover-title">Messaging &amp; Streaming</div>
+    <div class="cover-subtitle">How work moves without waiting &mdash; queues, logs, guarantees, and event-driven design</div>
+    <p class="cover-lead">Volume 02 established when to go asynchronous; this volume is the how. The message backbone is where decoupling, burst absorption, and replayable history come from &mdash; and where duplicate deliveries, ordering surprises, and unbounded queues wait for the unprepared. Queues versus logs, the delivery-guarantee ladder, partitions and consumer groups, backpressure, dead letters, and the patterns &mdash; outbox, event sourcing, CQRS &mdash; that make event-driven estates trustworthy.</p>
+    <div class="cover-throughline">Every design is a trade-off made explicit &mdash; scale nothing you can't observe, fail nothing you can't recover, and automate nothing you can't govern.</div>
+  </div>
+  <div>
+    <div class="cover-meta">
+      <div><div class="k">Volume</div><div class="v">05 of 14</div></div>
+      <div><div class="k">Domain</div><div class="v">System Design</div></div>
+      <div><div class="k">Audience</div><div class="v">Consultants &amp; Architects</div></div>
+      <div><div class="k">Version</div><div class="v">1.0 &middot; Jul 2026</div></div>
+      <div><div class="k">Reading Time</div><div class="v">~60 minutes</div></div>
+    </div>
+    <div class="cover-foot"><span>Self-Learning Primer Series</span><span>Scroll to begin &darr;</span></div>
+  </div>
+</div>
+
+<div class="grid">
+<nav class="toc">
+  <div class="toc-title">Contents</div>
+  <a href="#s01"><span class="n">01</span>The Backbone's Job</a>
+  <a href="#s02"><span class="n">02</span>Queues vs Logs</a>
+  <a href="#s03"><span class="n">03</span>Delivery Guarantees</a>
+  <a href="#s04"><span class="n">04</span>Ordering, Partitions &amp; Keys</a>
+  <a href="#s05"><span class="n">05</span>Consumer Groups &amp; Scaling</a>
+  <a href="#s06"><span class="n">06</span>Backpressure &amp; Flow Control</a>
+  <a href="#s07"><span class="n">07</span>Dead Letters &amp; Poison Messages</a>
+  <a href="#s08"><span class="n">08</span>The Event-Driven Patterns</a>
+  <a href="#s09"><span class="n">09</span>Worked Example A &middot; TM Backbone</a>
+  <a href="#s10"><span class="n">10</span>Worked Example B &middot; Payment Fan-out</a>
+  <a href="#s11"><span class="n">11</span>Worked Example C &middot; Rescreen Surge</a>
+  <a href="#s12"><span class="n">12</span>The Consultant's Lens</a>
+  <a href="#s13"><span class="n">13</span>Glossary</a>
+  <a href="#s14"><span class="n">14</span>References &amp; Reading Order</a>
+</nav>
+
+<main>
+
+<section id="s01">
+  <div class="sec-eyebrow">Section 01</div>
+  <h2>The Backbone's Job</h2>
+  <p class="lead">A message backbone puts a durable buffer between the component that produces work and the components that perform it. Everything it buys traces to that buffer &mdash; and so does everything it costs.</p>
+  <ul>
+    <li><strong>Decoupling in time:</strong> producer and consumer no longer share fate or schedule (Vol 02's async promise, delivered). Consumers can be down, slow, or being redeployed; the work waits.</li>
+    <li><strong>Burst absorption:</strong> Vol 01's peak factors land in the buffer, not on the consumer &mdash; a 5&times; morning spike becomes a queue depth graph instead of an outage.</li>
+    <li><strong>Fan-out:</strong> one fact, many interested parties, no coordination &mdash; the payment event that feeds monitoring, statements, analytics, and notifications independently.</li>
+    <li><strong>Replayable history (logs only):</strong> the ability to reprocess yesterday with today's logic &mdash; the property model retraining, projection rebuilds, and incident recovery all lean on.</li>
+    <li><strong>The bill:</strong> eventual outcomes, duplicate deliveries as a fact of physics (Section 03), ordering that must be designed rather than assumed (Section 04), and a new stateful system to operate with care.</li>
+  </ul>
+  <div class="callout key">
+    <div class="c-label">Why this matters in financial services</div>
+    The backbone carries regulated facts: payment events, screening outcomes, case actions. Losing one is a gap in monitoring coverage; processing one twice can double-count risk or double-send a notification; processing them visibly out of order can make an investigation timeline lie. The guarantees in this volume are compliance properties wearing engineering clothes.
+  </div>
+</section>
+
+<section id="s02">
+  <div class="sec-eyebrow">Section 02</div>
+  <h2>Queues vs Logs <span class="anim-badge">Animated</span></h2>
+  <p class="lead">Two data structures underlie every product in this space, and they answer different questions. A queue distributes <em>tasks to be done once</em>; a log records <em>facts to be read by anyone, any number of times</em>.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">Queue: Consume-and-Delete &nbsp;&middot;&nbsp; Log: Append-and-Read-by-Offset</div>
+    <div class="a-sub">Top: a task is delivered to one worker and removed. Bottom: records stay put; independent readers advance their own offsets at their own speeds.</div>
+    <svg viewBox="0 0 860 260" xmlns="http://www.w3.org/2000/svg" aria-label="Animated comparison of queue and log semantics">
+      <text x="60" y="42" font-family="Arial" font-size="11" font-weight="bold" fill="#404040">QUEUE</text>
+      <rect x="150" y="24" width="240" height="34" fill="#F0F0F1" stroke="#A7A9AC" stroke-width="1"/>
+      <g class="q-msg"><rect x="160" y="30" width="34" height="22" fill="#007CC3"/><text x="177" y="45" font-family="Arial" font-size="9" fill="#FFFFFF" text-anchor="middle">task</text></g>
+      <rect x="204" y="30" width="34" height="22" fill="#3699DA"/><text x="221" y="45" font-family="Arial" font-size="9" fill="#FFFFFF" text-anchor="middle">task</text>
+      <rect x="248" y="30" width="34" height="22" fill="#3699DA"/><text x="265" y="45" font-family="Arial" font-size="9" fill="#FFFFFF" text-anchor="middle">task</text>
+      <rect x="470" y="18" width="110" height="46" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/>
+      <text x="525" y="38" font-family="Arial" font-size="10.5" font-weight="bold" fill="#404040" text-anchor="middle">WORKER</text>
+      <text x="525" y="54" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">ack &rarr; message gone</text>
+      <line x1="390" y1="41" x2="470" y2="41" stroke="#D6DCEA" stroke-width="2"/>
+      <text x="620" y="45" font-family="Arial" font-size="10" fill="#6D6E71">competing consumers &middot; work distribution</text>
+
+      <text x="60" y="140" font-family="Arial" font-size="11" font-weight="bold" fill="#007CC3">LOG</text>
+      <g>
+        <rect x="150" y="122" width="52 " height="30" fill="#F0F0F1" stroke="#A7A9AC"/><text x="176" y="141" font-family="Arial" font-size="9" fill="#404040" text-anchor="middle">0</text>
+        <rect x="206" y="122" width="52" height="30" fill="#F0F0F1" stroke="#A7A9AC"/><text x="232" y="141" font-family="Arial" font-size="9" fill="#404040" text-anchor="middle">1</text>
+        <rect x="262" y="122" width="52" height="30" fill="#F0F0F1" stroke="#A7A9AC"/><text x="288" y="141" font-family="Arial" font-size="9" fill="#404040" text-anchor="middle">2</text>
+        <rect x="318" y="122" width="52" height="30" fill="#F0F0F1" stroke="#A7A9AC"/><text x="344" y="141" font-family="Arial" font-size="9" fill="#404040" text-anchor="middle">3</text>
+        <rect x="374" y="122" width="52" height="30" fill="#F0F0F1" stroke="#A7A9AC"/><text x="400" y="141" font-family="Arial" font-size="9" fill="#404040" text-anchor="middle">4</text>
+        <rect x="430" y="122" width="52" height="30" fill="#F0F0F1" stroke="#A7A9AC"/><text x="456" y="141" font-family="Arial" font-size="9" fill="#404040" text-anchor="middle">5</text>
+        <rect x="486" y="122" width="52" height="30" fill="#F0F0F1" stroke="#A7A9AC"/><text x="512" y="141" font-family="Arial" font-size="9" fill="#404040" text-anchor="middle">6</text>
+        <rect x="542" y="122" width="52" height="30" fill="#E6F2FA" stroke="#007CC3" stroke-dasharray="4 3"/><text x="568" y="141" font-family="Arial" font-size="9" fill="#007CC3" text-anchor="middle">7&hellip;</text>
+      </g>
+      <g class="log-ra"><polygon points="150,168 162,180 138,180" fill="#007CC3"/><text x="150" y="196" font-family="Arial" font-size="9" fill="#007CC3" text-anchor="middle">monitoring</text></g>
+      <g class="log-rb"><polygon points="150,208 162,220 138,220" fill="#3699DA"/><text x="150" y="236" font-family="Arial" font-size="9" fill="#3699DA" text-anchor="middle">analytics (behind)</text></g>
+      <text x="640" y="141" font-family="Arial" font-size="10" fill="#6D6E71">records immutable, retained</text>
+      <text x="640" y="185" font-family="Arial" font-size="10" fill="#6D6E71">each reader owns its offset;</text>
+      <text x="640" y="199" font-family="Arial" font-size="10" fill="#6D6E71">rewind = replay history</text>
+    </svg>
+    <div class="a-caption">The two readers advance independently &mdash; analytics lagging harms nobody, and either can rewind to offset 0 and reprocess. A queue cannot offer that; a consumed task is gone.</div>
+  </div>
+
+  <table>
+    <tr><th></th><th>Queue (task semantics)</th><th>Log (fact semantics)</th></tr>
+    <tr><td>A message is</td><td>Work for exactly one worker</td><td>A fact for any number of readers</td></tr>
+    <tr><td>After consumption</td><td>Deleted (on ack)</td><td>Retained per policy; reader moves its offset</td></tr>
+    <tr><td>Replay</td><td>No</td><td>Yes &mdash; rewind the offset</td></tr>
+    <tr><td>Scaling reads</td><td>Add competing workers</td><td>Consumer groups over partitions (Section 05)</td></tr>
+    <tr><td>Natural fits</td><td>Job dispatch, request buffering, retries with delay</td><td>Event distribution, pipelines, audit-relevant streams, source for projections</td></tr>
+  </table>
+  <p><strong>Rule of thumb:</strong> if two different teams could ever want the same message, or you could ever want yesterday's messages again, it is a fact &mdash; put it on a log. If it is one unit of work someone must do once, it is a task &mdash; queue it. Estates run both; the mistake is using one shape for both jobs.</p>
+</section>
+
+<section id="s03">
+  <div class="sec-eyebrow">Section 03</div>
+  <h2>Delivery Guarantees</h2>
+  <p class="lead">Between producer, broker, and consumer sit networks that fail mid-conversation. The guarantee ladder is about which side of a failure you err on &mdash; and the honest engineering answer at the top of the ladder.</p>
+  <table>
+    <tr><th>Guarantee</th><th>On ambiguity, the system&hellip;</th><th>Consequence</th><th>Acceptable for</th></tr>
+    <tr><td><strong>At-most-once</strong></td><td>Does not retry</td><td>Messages can be lost</td><td>Telemetry, ephemeral signals &mdash; never regulated facts</td></tr>
+    <tr><td><strong>At-least-once</strong></td><td>Retries until acknowledged</td><td>Duplicates will occur</td><td>The default &mdash; paired with idempotent consumers</td></tr>
+    <tr><td><strong>Exactly-once (effective)</strong></td><td>Retries + de-duplication + transactional offsets</td><td>Duplicates occur on the wire but not in effects</td><td>Where double-effects are costly and the stack supports it end-to-end</td></tr>
+  </table>
+  <ul>
+    <li><strong>The load-bearing insight: exactly-once is a property of the whole path, not the broker.</strong> Broker-level "exactly-once" features (idempotent producers, transactional consume-process-produce) end at the broker's edge. The moment a consumer touches a database or an external API, effective exactly-once means <em>idempotent effects</em> &mdash; Vol 02's idempotency keys, unique constraints, or version checks at the point of impact.</li>
+    <li><strong>Design consumers as if every message arrives twice.</strong> Because eventually, every message does. Natural idempotency (upserts keyed by event ID, state-machine transitions that ignore repeats) beats de-duplication tables where achievable.</li>
+    <li><strong>Producer-side loss is the quieter risk:</strong> the "fire and forget" send in a request handler that dies before the broker acks. The outbox pattern (Section 08) exists precisely for this seam.</li>
+  </ul>
+</section>
+
+<section id="s04">
+  <div class="sec-eyebrow">Section 04</div>
+  <h2>Ordering, Partitions &amp; Keys</h2>
+  <p class="lead">Logs scale by splitting into partitions &mdash; and ordering is guaranteed only <em>within</em> one. The partition key is therefore an ordering decision, a scaling decision, and a hot-spot decision in a single choice, exactly like Vol 03's shard key.</p>
+  <ul>
+    <li><strong>Order what must be ordered, nothing more.</strong> Global order doesn't scale and is almost never required. What's required is per-entity order: customer 42's events in sequence. Key by <span style="font-family:var(--mono);">entity_id</span> &rarr; all of an entity's events share a partition &rarr; consumers see them in order.</li>
+    <li><strong>Skew arrives here too:</strong> the payments-aggregator entity floods one partition. Same medicine as Vol 03: measure, then salt or split proven-hot keys only &mdash; splitting an entity's key <em>sacrifices its ordering</em>, so it is a documented trade, not a default.</li>
+    <li><strong>Partition count is semi-permanent:</strong> raising it re-maps keys (breaking the order history) on hash-keyed topics; plan headroom at creation (Vol 01 arithmetic on peak events/s &divide; per-partition throughput), typically with 2&ndash;4&times; margin.</li>
+    <li><strong>Cross-topic ordering does not exist.</strong> If the case event must follow the alert event, either put them on one keyed stream or design consumers to tolerate arrival in any order (buffer-and-join, version checks). Assuming inter-topic timing is a latent incident.</li>
+  </ul>
+</section>
+
+<section id="s05">
+  <div class="sec-eyebrow">Section 05</div>
+  <h2>Consumer Groups &amp; Scaling Consumption</h2>
+  <p class="lead">A consumer group is one logical reader implemented by many instances: the broker assigns each partition to exactly one member, so the group processes the whole topic, in parallel, with per-partition order intact.</p>
+  <ul>
+    <li><strong>The parallelism ceiling is the partition count:</strong> 12 partitions feed at most 12 active consumers in a group &mdash; the 13th idles. This is why partition planning (Section 04) is capacity planning.</li>
+    <li><strong>Rebalancing is a small outage:</strong> membership change &rarr; partitions reassigned &rarr; processing pauses and, with it, the risk of duplicate work around uncommitted offsets. Deploys and autoscaling policies must respect it (cooperative rebalancing narrows, doesn't remove, the effect).</li>
+    <li><strong>Lag is the health metric that matters:</strong> partition-level consumer lag (offsets behind head) is the truthful measure of "are we keeping up" &mdash; queue-depth's log-world equivalent, and the first graph on any backbone dashboard <span class="xref">Vol 09</span>.</li>
+    <li><strong>Independent groups are the fan-out mechanism:</strong> monitoring, statements, and analytics each run their own group over the payment topic &mdash; independent offsets, independent speeds, zero coordination. This is Section 02's log promise operationalized.</li>
+  </ul>
+</section>
+
+<section id="s06">
+  <div class="sec-eyebrow">Section 06</div>
+  <h2>Backpressure &amp; Flow Control</h2>
+  <p class="lead">When producers outpace consumers, the surplus goes somewhere: into the buffer, into latency, or into failure. Backpressure design is choosing where, on purpose, before the surge chooses for you.</p>
+  <table class="neutral">
+    <tr><th>Response</th><th>Mechanism</th><th>Trade</th></tr>
+    <tr><td><strong>Buffer</strong></td><td>Let queue depth / log lag grow (bounded!)</td><td>Absorbs bursts; latency grows with depth; unbounded = deferred outage</td></tr>
+    <tr><td><strong>Scale consumers</strong></td><td>Autoscale the group on lag, up to the partition ceiling</td><td>The clean fix &mdash; if the downstream (DB, API) can also take it</td></tr>
+    <tr><td><strong>Throttle producers</strong></td><td>Rate limits, broker quotas, blocking sends</td><td>Pushes the problem to the true source; needs producers that can wait</td></tr>
+    <tr><td><strong>Shed / degrade</strong></td><td>Drop or down-sample the droppable; fast-path the critical</td><td>Requires a pre-agreed priority order &mdash; a business decision made in peacetime <span class="xref">Vol 08</span></td></tr>
+  </table>
+  <p>Two disciplines: <strong>bound every buffer</strong> (an unbounded queue converts a visible incident into an invisible one that detonates later &mdash; out-of-memory, storage exhaustion, or a six-hour lag discovered at the worst time), and <strong>protect the downstream</strong> &mdash; scaling consumers 4&times; merely relocates the surge onto the database unless the whole path is sized (Vol 01's estimation, applied per stage).</p>
+</section>
+
+<section id="s07">
+  <div class="sec-eyebrow">Section 07</div>
+  <h2>Dead Letters &amp; Poison Messages</h2>
+  <p class="lead">Some messages cannot be processed &mdash; malformed payloads, violated invariants, bugs meeting edge cases. Without a plan, one poison message blocks its partition forever or retries until it pages someone. The plan is the dead-letter queue (DLQ) &mdash; and the process behind it.</p>
+  <ul>
+    <li><strong>Retry policy with a terminus:</strong> N attempts with backoff (transient faults deserve retries; deterministic failures don't &mdash; distinguish by error class), then park the message in the DLQ with full context: original payload, error, attempt history, offsets.</li>
+    <li><strong>The DLQ is a workflow, not a landfill:</strong> alerting on arrival, ownership, triage SLAs, and a safe re-drive path (replay to the source topic after the fix, idempotency making the replay safe). An unmonitored DLQ in a monitoring pipeline is silently dropped regulatory coverage &mdash; the worst possible failure mode, invisible by construction.</li>
+    <li><strong>Order-sensitivity check:</strong> parking event 3 of an entity and processing event 4 may violate the per-entity ordering you keyed for. Where order is semantic (state machines), park the <em>entity</em> (divert all its subsequent events) rather than the lone message &mdash; harder, and sometimes required.</li>
+  </ul>
+</section>
+
+<section id="s08">
+  <div class="sec-eyebrow">Section 08</div>
+  <h2>The Event-Driven Patterns</h2>
+  <p class="lead">Four named patterns carry most event-driven architecture conversations. Each solves one specific seam; together they are how Vol 03's polyglot estate stays trustworthy.</p>
+  <table>
+    <tr><th>Pattern</th><th>The seam it fixes</th><th>Mechanism</th><th>Cost</th></tr>
+    <tr><td><strong>Transactional outbox</strong></td><td>"Write the DB <em>and</em> publish the event" &mdash; atomically</td><td>Event written to an outbox table in the same transaction; a relay publishes it to the broker</td><td>Relay infrastructure; at-least-once publication (consumers already idempotent)</td></tr>
+    <tr><td><strong>Event-carried state transfer</strong></td><td>Consumers needing source data without querying the source</td><td>Events carry the relevant state; consumers maintain local replicas</td><td>Bigger events; replicas are eventually consistent projections (Vol 03)</td></tr>
+    <tr><td><strong>Event sourcing</strong></td><td>Needing history as a first-class fact</td><td>The event log <em>is</em> the system of record; state is a replayable projection</td><td>Schema evolution discipline, snapshotting; commit deliberately (Vol 03's case store used it in miniature)</td></tr>
+    <tr><td><strong>CQRS</strong></td><td>One model serving writes and reads badly</td><td>Separate write model and read projections, connected by events</td><td>Two models to maintain; staleness between them &mdash; stated, per Vol 01</td></tr>
+  </table>
+  <div class="callout warn">
+    <div class="c-label">Anti-pattern</div>
+    <strong>Dual-write.</strong> Writing the database and publishing to the broker as two independent operations &mdash; the crash between them creates a fact one world knows and the other never will. This is the single most common event-driven correctness bug in the wild; the outbox exists to delete it. If a design review finds a dual-write on a regulated fact, that is the finding.
+  </div>
+</section>
+
+<section id="s09">
+  <div class="sec-eyebrow">Section 09</div>
+  <h2>Worked Example A &middot; The TM Pipeline Backbone</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Pipeline Design</span>
+    <h3>The brief</h3>
+    <p>Assemble the volumes so far: 12M monitoring events/day (600/s design, 1,000/s burst, 5&times; paydays), entity-centric detection, the Vol 03 event store, and downstream consumers &mdash; detection, case creation, analytics, model retraining. Design the backbone.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Log, not queue (Section 02).</strong> Events are facts with four independent readers and a replay requirement (retraining, projection rebuilds, incident recovery). One <span style="font-family:var(--mono);">enriched-transactions</span> topic; retention 30 days on the broker &mdash; long-term history lives in the Vol 03 tiered store, fed by its own consumer group.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Key and partitions (Section 04).</strong> Keyed by <span style="font-family:var(--mono);">entity_id</span> &mdash; detection logic is stateful per entity and needs its events in order. Partition count: 1,000/s burst &times;4 headroom &divide; conservative 500/s per partition &rarr; 8 minimum; provision 24 for growth and parallelism ceiling. Hot-entity watch on the aggregator accounts from day one.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Guarantees (Section 03).</strong> At-least-once end to end; producers idempotent; detection consumer upserts by <span style="font-family:var(--mono);">event_id</span> so replays and rebalances cannot double-alert. The compliance framing: no event may be lost &rarr; producer acks on broker quorum; duplicates are handled &rarr; idempotent effects. Both statements go in the design record verbatim.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Backpressure plan (Section 06).</strong> Payday 5&times; surge: lag grows by design (bounded: alerting at 15-minute lag, hard review at 60 &mdash; aligned to the detection-latency SLA), detection group autoscales to the partition ceiling, analytics group deliberately deprioritized. The shed order &mdash; analytics first, detection never &mdash; signed by compliance in peacetime.</div></div>
+    <div class="w-step"><div class="n">5</div><div class="t"><strong>DLQ with regulatory teeth (Section 07).</strong> Malformed events park with full context; DLQ arrival pages the pipeline team; every parked event is by definition a monitoring coverage gap, so the triage SLA (4h) and the re-drive procedure are part of the AML control description, not just the runbook.</div></div>
+  </div>
+</section>
+
+<section id="s10">
+  <div class="sec-eyebrow">Section 10</div>
+  <h2>Worked Example B &middot; Payment Fan-out with an Outbox</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Correctness Seam</span>
+    <h3>The brief</h3>
+    <p>Vol 02's payment API commits an instruction to its relational store and must announce it &mdash; to monitoring, statements, notifications, and the webhook dispatcher. An incident review found instructions in the database with no corresponding events (and one event with no instruction). Fix the seam.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Name the bug: dual-write (Section 08).</strong> The handler wrote the DB, then published to the broker; crashes between the two produced both observed inconsistencies. No amount of retry logic fixes a seam that isn't atomic.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Install the outbox.</strong> The instruction insert and an <span style="font-family:var(--mono);">outbox_events</span> row commit in one transaction (Vol 03 atomicity doing its one job). A relay (change-data-capture or poller) publishes outbox rows to the <span style="font-family:var(--mono);">payment-events</span> topic, marking them sent. Crash anywhere &rarr; either both facts exist or neither &mdash; the inconsistency class is deleted.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Accept and handle the duplicate tail.</strong> Relay retries mean at-least-once publication; consumers key on <span style="font-family:var(--mono);">event_id</span>. The webhook dispatcher &mdash; the one consumer with external effects &mdash; carries its own idempotency contract to partners (Vol 02's signed, idempotent webhooks).</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Ordering scoped correctly.</strong> Events keyed by <span style="font-family:var(--mono);">instruction_id</span>: each instruction's lifecycle (accepted &rarr; screening_hold &rarr; submitted &rarr; settled) stays ordered; cross-instruction order is explicitly not promised &mdash; and the statements consumer, which once assumed it, is fixed to sort by event time within its daily window.</div></div>
+    <div class="w-step"><div class="n">5</div><div class="t"><strong>Prove it.</strong> A reconciliation job (instructions &harr; published events) runs daily &mdash; not because the outbox needs it, but because "we can demonstrate no payment escapes announcement" is now a one-query control. The incident class becomes an audit asset.</div></div>
+  </div>
+</section>
+
+<section id="s11">
+  <div class="sec-eyebrow">Section 11</div>
+  <h2>Worked Example C &middot; The Rescreening Surge</h2>
+  <div class="scenario adv">
+    <span class="sc-tag">Scenario &middot; Backpressure</span>
+    <h3>The brief</h3>
+    <p>Vol 03's KYC platform must rescreen the full book (40M customers) within 4 hours of a sanctions list update &mdash; a planned 2,800/s surge into the same screening service that handles live payment screening (Vol 02: 300ms budget, bimodal latencies). Last list-update day, live screening p99 breached for an hour. Design the flow control.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Separate the classes of work structurally.</strong> Live screening is latency-critical and synchronous; rescreening is throughput-critical and batch. One service, two queues is not enough &mdash; Vol 02's bulkhead applies: a dedicated rescreen consumer pool, capped, so live capacity is never cannibalized. Same matching engine, isolated execution.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Shape the surge at the producer (Section 06).</strong> The rescreen job doesn't dump 40M tasks; it feeds a bounded task queue at a governed rate. Required rate: 40M &divide; 4h &divide; 3,600 &asymp; 2,800/s &mdash; the Vol 01 arithmetic that sizes the capped pool (and the downstream watchlist-index and profile-read capacity, per stage).</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Queue semantics, deliberately (Section 02).</strong> Rescreening is task-shaped: each customer screened once per list version &mdash; a queue (or a log consumed by one group) with task idempotency keyed on <span style="font-family:var(--mono);">(customer_id, list_version)</span>, so retries and restarts never double-screen or skip.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Adaptive throttle with a policy floor.</strong> The rescreen pool consumes at max rate <em>minus</em> observed live-path pressure (p99 headroom as the signal): live screening degrades the batch, never the reverse. Hard floor: the 4-hour SLA implies a minimum sustained rate; if the throttle cannot hold it, the system alerts <em>early</em> &mdash; at hour 1, not hour 3.5 &mdash; with a pre-agreed escalation (temporarily scale the pool, or invoke the documented exception process).</div></div>
+    <div class="w-step"><div class="n">5</div><div class="t"><strong>Completion as a control.</strong> Progress (customers screened / total, by segment) is a first-class metric with a completion report per list version &mdash; the regulator-facing artefact that turns "we rescreen within 4 hours" from an assertion into a graph.</div></div>
+  </div>
+</section>
+
+<section id="s12">
+  <div class="sec-eyebrow">Section 12</div>
+  <h2>The Consultant's Lens</h2>
+  <p class="lead">Five questions for any estate with a message backbone &mdash; or about to buy one.</p>
+  <table>
+    <tr><th>#</th><th>The question</th><th>What it exposes</th></tr>
+    <tr><td>1</td><td>"For each topic: task or fact? Who else might ever need it, and will you ever replay it?"</td><td>Queue/log fit; the replay capability nobody realized they'd lost</td></tr>
+    <tr><td>2</td><td>"Show me a consumer and convince me a duplicate delivery is harmless."</td><td>Idempotency reality vs. the exactly-once assumption on a slide</td></tr>
+    <tr><td>3</td><td>"Anywhere in the estate: a database write and an event publish in one handler?"</td><td>Dual-writes on regulated facts &mdash; the highest-yield finding in this volume</td></tr>
+    <tr><td>4</td><td>"What's the maximum acceptable lag per consumer, who watches it, and what's the shed order?"</td><td>Backpressure by design vs. by surprise; the peacetime business decision unmade</td></tr>
+    <tr><td>5</td><td>"Walk me through a message's life after it fails five times."</td><td>DLQ as workflow vs. landfill &mdash; and, in monitoring pipelines, silent coverage gaps</td></tr>
+  </table>
+</section>
+
+<section id="s13">
+  <div class="sec-eyebrow">Section 13</div>
+  <h2>Glossary</h2>
+  <dl class="glossary">
+    <dt>At-least-once / at-most-once / exactly-once</dt><dd>The delivery-guarantee ladder: retry (duplicates) vs. don't (loss) vs. retry with de-duplicated effects.</dd>
+    <dt>Backpressure</dt><dd>The designed response when producers outpace consumers: buffer, scale, throttle, or shed &mdash; chosen in advance.</dd>
+    <dt>Consumer group</dt><dd>A set of consumer instances acting as one logical reader; the broker assigns each partition to exactly one member.</dd>
+    <dt>Consumer lag</dt><dd>Offsets between a group's position and the log head &mdash; the truthful "are we keeping up" metric.</dd>
+    <dt>CQRS</dt><dd>Command Query Responsibility Segregation: separate write model and read projections connected by events.</dd>
+    <dt>Dead-letter queue (DLQ)</dt><dd>Parking destination for messages that exhaust retries, with context for triage and re-drive.</dd>
+    <dt>Dual-write</dt><dd>Anti-pattern: two non-atomic writes (DB + broker) whose partial failure creates permanent inconsistency.</dd>
+    <dt>Event sourcing</dt><dd>Using the append-only event log as the system of record, with state as replayable projection.</dd>
+    <dt>Offset</dt><dd>A reader's position in a log partition; owned per consumer group, rewindable for replay.</dd>
+    <dt>Outbox pattern</dt><dd>Committing the event to a local table in the source transaction, with a relay publishing it &mdash; atomicity across the DB/broker seam.</dd>
+    <dt>Partition (topic)</dt><dd>Ordered shard of a log; the unit of parallelism and of ordering guarantees.</dd>
+    <dt>Partition key</dt><dd>Attribute hashing a message to its partition; per-key order preserved, hot keys concentrated.</dd>
+    <dt>Poison message</dt><dd>A message that deterministically fails processing, blocking or looping without DLQ handling.</dd>
+    <dt>Rebalance</dt><dd>Reassignment of partitions when group membership changes; a brief processing pause with duplicate risk at the edges.</dd>
+    <dt>Replay</dt><dd>Reprocessing history by rewinding offsets &mdash; the log-only capability behind rebuilds, retraining, and recovery.</dd>
+  </dl>
+</section>
+
+<section id="s14">
+  <div class="sec-eyebrow">Section 14</div>
+  <h2>References &amp; Reading Order</h2>
+  <p class="lead">Order: 1&ndash;2 for the conceptual spine, 3&ndash;5 for guarantees and patterns, 6&ndash;7 for operations.</p>
+  <div class="ref-block"><span class="r-num">01</span><span class="r-src">Kleppmann &middot; O'Reilly</span><div class="r-title">Designing Data-Intensive Applications &mdash; Ch. 11, "Stream Processing" (logs, guarantees, exactly-once honesty)</div><div class="r-url">dataintensive.net</div></div>
+  <div class="ref-block"><span class="r-num">02</span><span class="r-src">Kreps &middot; LinkedIn</span><div class="r-title">The Log: What Every Software Engineer Should Know About Real-time Data's Unifying Abstraction</div><div class="r-url">engineering.linkedin.com/distributed-systems/log-what-every-software-engineer-should-know-about-real-time-datas-unifying</div></div>
+  <div class="ref-block"><span class="r-num">03</span><span class="r-src">Apache Kafka Docs</span><div class="r-title">Design section &mdash; delivery semantics, consumer groups, transactions</div><div class="r-url">kafka.apache.org/documentation/#design</div></div>
+  <div class="ref-block"><span class="r-num">04</span><span class="r-src">Richardson</span><div class="r-title">Microservices Patterns &mdash; Transactional Outbox &amp; Saga chapters</div><div class="r-url">microservices.io/patterns/data/transactional-outbox.html</div></div>
+  <div class="ref-block"><span class="r-num">05</span><span class="r-src">Fowler</span><div class="r-title">Event Sourcing &amp; CQRS &mdash; the canonical pattern write-ups</div><div class="r-url">martinfowler.com/eaaDev/EventSourcing.html</div></div>
+  <div class="ref-block"><span class="r-num">06</span><span class="r-src">AWS Builders' Library</span><div class="r-title">Avoiding Insurmountable Queue Backlogs</div><div class="r-url">aws.amazon.com/builders-library/avoiding-insurmountable-queue-backlogs</div></div>
+  <div class="ref-block"><span class="r-num">07</span><span class="r-src">Confluent</span><div class="r-title">Exactly-Once Semantics Are Possible: Here's How &mdash; and its limits at the effects boundary</div><div class="r-url">confluent.io/blog/exactly-once-semantics-are-possible-heres-how-apache-kafka-does-it</div></div>
+  <div class="callout" style="margin-top:20px;">
+    <div class="c-label">Next in the series</div>
+    <strong>Volume 06 &middot; Consistency &amp; Consensus</strong> &mdash; how machines agree: quorums, Raft-class consensus, linearizability, replication lag semantics, distributed transactions, and sagas &mdash; the theory this arc has been writing IOUs against, finally paid.
+  </div>
+</section>
+
+<div style="border-top:1px solid var(--rule);padding-top:18px;margin-top:40px;font-size:11px;color:var(--slate);letter-spacing:2px;text-transform:uppercase;">
+  System Design Series &middot; Vol 05 of 14 &middot; Messaging &amp; Streaming
+</div>
+
+</main>
+</div>
+<footer style="background:#182534;color:#A7A9AC;padding:26px 40px;font-size:12px;letter-spacing:1px;text-align:center;font-family:var(--mono,'JetBrains Mono',monospace);">Infosys Consulting&nbsp;·&nbsp;System Design Series&nbsp;·&nbsp;Vol. 05 of 14 — Messaging &amp; Streaming&nbsp;·&nbsp;<a href="index.html" style="color:#3699DA;text-decoration:none;">Series index →</a></footer>
+</body>
+</html>

@@ -1,0 +1,751 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>System Design Series · Vol 01 · Thinking in Systems</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&family=IBM+Plex+Sans:ital,wght@0,300..700;1,300..700&family=JetBrains+Mono:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --deep-blue:#182534; --blue:#007CC3; --lt-blue:#3699DA; --pavement:#404040;
+  --stone:#A7A9AC; --slate:#6D6E71; --tint-blue:#E6F2FA; --tint-stone:#F0F0F1;
+  --rule:#D6DCEA; --white:#FFFFFF;
+  --sev-high:#C0392B; --sev-med:#E67E22; --sev-low:#27AE60;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:Arial,Helvetica,sans-serif;color:var(--pavement);background:var(--white);font-size:15px;line-height:1.65;}
+
+/* ============ COVER PAGE ============ */
+.cover{min-height:100vh;background:var(--deep-blue);color:var(--white);display:flex;flex-direction:column;justify-content:space-between;padding:56px 72px;page-break-after:always;}
+.cover-top{display:flex;justify-content:space-between;align-items:flex-start;}
+.cover-series{font-size:12px;letter-spacing:4px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;}
+.cover-vol-badge{font-size:12px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;}
+.cover-mid{margin:40px 0;}
+.cover-volnum{font-size:110px;font-weight:bold;color:var(--lt-blue);line-height:1;opacity:.9;}
+.cover-title{font-size:64px;font-weight:bold;line-height:1.08;margin:18px 0 14px;max-width:900px;}
+.cover-subtitle{font-size:22px;color:var(--lt-blue);font-weight:bold;margin-bottom:22px;}
+.cover-lead{font-size:16px;color:#c9d3dc;max-width:760px;line-height:1.7;}
+.cover-throughline{margin-top:26px;padding:16px 22px;border-left:4px solid var(--lt-blue);background:rgba(54,153,218,.08);max-width:760px;font-size:15px;font-style:italic;color:#dbe6ef;}
+.cover-meta{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);margin-top:44px;}
+.cover-meta div{background:var(--deep-blue);padding:16px 18px;}
+.cover-meta .k{font-size:10px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;margin-bottom:6px;}
+.cover-meta .v{font-size:14px;font-weight:bold;color:var(--white);}
+.cover-foot{display:flex;justify-content:space-between;align-items:center;margin-top:40px;font-size:12px;color:var(--stone);letter-spacing:2px;text-transform:uppercase;}
+
+/* ============ LAYOUT GRID ============ */
+.grid{display:grid;grid-template-columns:280px 1fr;min-height:100vh;}
+nav.toc{background:var(--deep-blue);color:var(--white);padding:36px 0;position:sticky;top:0;height:100vh;overflow-y:auto;}
+nav.toc .toc-title{padding:0 26px 14px;font-size:11px;letter-spacing:3px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:12px;}
+nav.toc a{display:block;padding:7px 26px;color:#c9d3dc;text-decoration:none;font-size:12.5px;line-height:1.4;border-left:3px solid transparent;}
+nav.toc a:hover{background:rgba(54,153,218,.14);color:var(--white);border-left-color:var(--lt-blue);}
+nav.toc a .n{color:var(--lt-blue);font-weight:bold;margin-right:8px;}
+main{padding:56px 64px 80px;max-width:1060px;}
+
+/* ============ SECTION STRUCTURE ============ */
+section{margin-bottom:64px;}
+.sec-eyebrow{font-size:11px;letter-spacing:4px;color:var(--blue);text-transform:uppercase;font-weight:bold;margin-bottom:8px;}
+h2{font-size:30px;color:var(--pavement);margin-bottom:14px;line-height:1.2;}
+h3{font-size:19px;color:var(--pavement);margin:26px 0 10px;}
+h4{font-size:15px;color:var(--blue);margin:20px 0 8px;text-transform:uppercase;letter-spacing:1px;}
+p{margin-bottom:13px;max-width:860px;}
+strong{color:var(--pavement);}
+em{color:var(--slate);}
+ul,ol{margin:0 0 14px 24px;max-width:840px;}
+li{margin-bottom:7px;}
+.lead{font-size:17px;color:var(--slate);line-height:1.7;max-width:860px;margin-bottom:20px;}
+
+/* ============ COMPONENTS ============ */
+.callout{border-left:4px solid var(--blue);background:var(--tint-blue);padding:16px 20px;margin:18px 0;max-width:860px;}
+.callout .c-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:6px;}
+.callout.warn{border-left-color:var(--sev-med);background:#FDF3E7;}
+.callout.warn .c-label{color:var(--sev-med);}
+.callout.key{border-left-color:var(--deep-blue);background:var(--tint-stone);}
+.callout.key .c-label{color:var(--deep-blue);}
+
+.xref{display:inline-block;background:var(--tint-blue);color:var(--blue);font-size:11px;font-weight:bold;letter-spacing:1px;padding:2px 10px;border:1px solid var(--lt-blue);border-radius:10px;white-space:nowrap;}
+
+table{border-collapse:collapse;width:100%;max-width:900px;margin:16px 0 22px;font-size:13.5px;}
+th{background:var(--pavement);color:var(--white);text-align:left;padding:10px 14px;font-size:11px;letter-spacing:2px;text-transform:uppercase;}
+td{padding:10px 14px;border:1px solid var(--rule);vertical-align:top;}
+tr:nth-child(even) td{background:var(--tint-blue);}
+table.neutral tr:nth-child(even) td{background:var(--tint-stone);}
+td .mono{font-family:var(--mono);font-size:12.5px;color:var(--deep-blue);font-weight:bold;}
+
+.stage-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0;}
+.stage{background:var(--tint-stone);border-top:4px solid var(--lt-blue);padding:14px;font-size:12.5px;}
+.stage .s-num{font-size:22px;font-weight:bold;color:var(--lt-blue);font-style:italic;}
+.stage .s-title{font-weight:bold;margin:6px 0 6px;color:var(--pavement);font-size:13px;}
+
+.scenario{border:1px solid var(--rule);border-left:6px solid var(--blue);padding:20px 24px;margin:22px 0;max-width:900px;background:var(--white);}
+.scenario.adv{border-left-color:var(--deep-blue);}
+.scenario .sc-tag{display:inline-block;font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);padding:3px 12px;margin-bottom:10px;}
+.scenario.adv .sc-tag{background:var(--deep-blue);}
+.scenario h3{margin-top:4px;}
+
+.worked{background:var(--tint-stone);border:1px solid var(--rule);padding:26px 30px;margin:24px 0;max-width:920px;}
+.worked .w-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);display:inline-block;padding:4px 14px;margin-bottom:14px;}
+.worked .w-step{display:flex;gap:16px;margin-bottom:14px;}
+.worked .w-step .n{flex:0 0 34px;height:34px;border-radius:50%;background:var(--blue);color:var(--white);font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.worked .w-step .t{flex:1;font-size:14px;}
+.math{font-family:var(--mono);background:var(--white);border:1px solid var(--rule);padding:12px 16px;font-size:13px;color:var(--deep-blue);margin:10px 0;display:block;overflow-x:auto;}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0;max-width:920px;}
+.kpi{background:var(--white);border:1px solid var(--rule);border-top:4px solid var(--blue);padding:16px;}
+.kpi .k-num{font-size:30px;font-weight:bold;color:var(--blue);line-height:1.1;}
+.kpi .k-cap{font-size:11.5px;color:var(--slate);margin-top:6px;line-height:1.4;}
+
+.glossary dt{font-weight:bold;color:var(--blue);margin-top:14px;font-size:14.5px;}
+.glossary dd{margin-left:0;font-size:13.5px;color:var(--pavement);max-width:840px;}
+
+.ref-block{border:1px solid var(--rule);padding:14px 18px;margin-bottom:10px;max-width:880px;background:var(--white);}
+.ref-block .r-num{color:var(--blue);font-weight:bold;margin-right:10px;}
+.ref-block .r-src{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--slate);}
+.ref-block .r-title{font-weight:bold;font-size:14px;margin:2px 0;}
+.ref-block .r-url{font-family:var(--mono);font-size:12px;color:var(--lt-blue);word-break:break-all;}
+
+/* ============ ANIMATED DIAGRAMS ============ */
+.anim-frame{border:1px solid var(--rule);background:var(--white);padding:22px 24px 14px;margin:22px 0;max-width:920px;}
+.anim-frame .a-title{font-size:11px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:4px;}
+.anim-frame .a-sub{font-size:12.5px;color:var(--slate);margin-bottom:14px;}
+.anim-frame svg{width:100%;height:auto;display:block;}
+.anim-frame .a-caption{font-size:11.5px;color:var(--slate);margin-top:10px;border-top:1px solid var(--rule);padding-top:8px;}
+.anim-badge{display:inline-block;font-size:9px;letter-spacing:2px;color:var(--white);background:var(--lt-blue);padding:2px 8px;margin-left:8px;vertical-align:middle;border-radius:8px;}
+
+/* packet dot travelling the request path */
+@keyframes pkt-req{
+  0%{transform:translate(0,0);opacity:0;}
+  4%{opacity:1;}
+  22%{transform:translate(170px,0);}
+  38%{transform:translate(340px,0);}
+  40%{transform:translate(340px,0);}
+  58%{transform:translate(510px,0);}
+  60%{transform:translate(510px,0);}
+  78%{transform:translate(680px,0);}
+  96%{opacity:1;}
+  100%{transform:translate(680px,0);opacity:0;}
+}
+@keyframes pkt-resp{
+  0%,50%{transform:translate(680px,42px);opacity:0;}
+  54%{opacity:1;}
+  70%{transform:translate(453px,42px);}
+  85%{transform:translate(227px,42px);}
+  96%{opacity:1;}
+  100%{transform:translate(0,42px);opacity:0;}
+}
+.pkt-req{animation:pkt-req 6s linear infinite;}
+.pkt-resp{animation:pkt-resp 6s linear infinite;}
+@keyframes node-pulse{0%,100%{stroke-width:1.5;}50%{stroke-width:3.5;}}
+.node-live rect{animation:node-pulse 3s ease-in-out infinite;}
+
+/* latency ladder bars grow */
+@keyframes bar-grow{from{width:0;}to{width:var(--bw);}}
+.lat-row{display:flex;align-items:center;gap:14px;margin-bottom:9px;max-width:920px;}
+.lat-row .l-label{flex:0 0 300px;font-size:12.5px;text-align:right;color:var(--pavement);}
+.lat-row .l-track{flex:1;background:var(--tint-stone);height:20px;position:relative;}
+.lat-row .l-bar{height:100%;background:var(--blue);width:var(--bw);animation:bar-grow 1.6s ease-out both;}
+.lat-row.hi .l-bar{background:var(--lt-blue);}
+.lat-row .l-val{flex:0 0 110px;font-family:var(--mono);font-size:12px;color:var(--deep-blue);font-weight:bold;}
+
+/* scaling stages cycle-highlight */
+@keyframes stage-cycle{0%,100%{background:var(--tint-stone);border-top-color:var(--stone);}12%,22%{background:var(--tint-blue);border-top-color:var(--blue);}}
+.scale-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0;}
+.scale-strip .st{background:var(--tint-stone);border-top:4px solid var(--stone);padding:12px;font-size:11.5px;animation:stage-cycle 12s ease-in-out infinite;}
+.scale-strip .st:nth-child(1){animation-delay:0s;}
+.scale-strip .st:nth-child(2){animation-delay:2s;}
+.scale-strip .st:nth-child(3){animation-delay:4s;}
+.scale-strip .st:nth-child(4){animation-delay:6s;}
+.scale-strip .st:nth-child(5){animation-delay:8s;}
+.scale-strip .st:nth-child(6){animation-delay:10s;}
+.scale-strip .st .t{font-weight:bold;font-size:12px;color:var(--pavement);margin-bottom:4px;}
+
+/* dataflow dash animation for pipeline lines */
+@keyframes dashflow{to{stroke-dashoffset:-40;}}
+.flowline{stroke:#3699DA;stroke-width:2.5;stroke-dasharray:7 5;animation:dashflow 1.4s linear infinite;fill:none;}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media print{
+  *{animation:none !important;}
+  nav.toc{display:none;}
+  .grid{display:block;}
+  main{padding:30px;}
+  .cover{page-break-after:always;}
+  section{page-break-inside:avoid;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr;}
+  nav.toc{position:static;height:auto;}
+  main{padding:32px 22px;}
+  .cover{padding:36px 26px;}
+  .cover-title{font-size:40px;}
+  .cover-meta{grid-template-columns:repeat(2,1fr);}
+  .stage-grid,.scale-strip,.kpi-row{grid-template-columns:repeat(2,1fr);}
+}
+
+/* ============ TECHNICAL FAMILY RE-SKIN (Fraunces · IBM Plex Sans · JetBrains Mono) ============ */
+:root{
+  --display:'Fraunces','Times New Roman',serif;
+  --body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;
+  --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+}
+body{font-family:var(--body);}
+.cover-volnum,.cover-title,h2,h3,.scenario h3,.worked h3,.kpi .k-num,.stage .s-num,.glossary dt{font-family:var(--display);}
+.cover-title{font-weight:400;letter-spacing:-0.005em;}
+.cover-volnum{font-weight:400;}
+h2,h3{font-weight:500;}
+.cover-subtitle{font-family:var(--display);font-style:italic;font-weight:400;}
+.lead{font-family:var(--display);font-style:italic;color:var(--slate);}
+.cover-series,.cover-vol-badge,.cover-meta .k,.cover-foot,.sec-eyebrow,h4,
+.callout .c-label,.anim-frame .a-title,.anim-badge,nav.toc .toc-title,
+nav.toc a .n,.scenario .sc-tag,.worked .w-label,.xref,.ref-block .r-src,
+.ref-block .r-url,th,thead th,td .mono,.math{font-family:var(--mono);}
+</style>
+</head>
+<body>
+
+<!-- ==================== COVER ==================== -->
+<div class="cover">
+  <div class="cover-top">
+    <div class="cover-series">Self-Learning Primer Series &middot; System Design</div>
+    <div class="cover-vol-badge">Volume 01 &middot; of 14</div>
+  </div>
+  <div class="cover-mid">
+    <div class="cover-volnum">01</div>
+    <div class="cover-title">Thinking in Systems</div>
+    <div class="cover-subtitle">Requirements, estimation, and the discipline of explicit trade-offs</div>
+    <p class="cover-lead">The foundational volume of the System Design Series. Before load balancers, databases, or AI serving stacks, there is a way of thinking: turning vague ambitions into measurable requirements, sizing systems with defensible arithmetic, and framing every architectural choice as a trade-off a client can see and own. This volume builds that mental toolkit &mdash; the one every later volume assumes.</p>
+    <div class="cover-throughline">Every design is a trade-off made explicit &mdash; scale nothing you can't observe, fail nothing you can't recover, and automate nothing you can't govern.</div>
+  </div>
+  <div>
+    <div class="cover-meta">
+      <div><div class="k">Volume</div><div class="v">01 of 14</div></div>
+      <div><div class="k">Domain</div><div class="v">System Design</div></div>
+      <div><div class="k">Audience</div><div class="v">Consultants &amp; Architects</div></div>
+      <div><div class="k">Version</div><div class="v">1.0 &middot; Jul 2026</div></div>
+      <div><div class="k">Reading Time</div><div class="v">~55 minutes</div></div>
+    </div>
+    <div class="cover-foot">
+      <span>Self-Learning Primer Series</span>
+      <span>Scroll to begin &darr;</span>
+    </div>
+  </div>
+</div>
+
+<div class="grid">
+<!-- ==================== NAV ==================== -->
+<nav class="toc">
+  <div class="toc-title">Contents</div>
+  <a href="#s01"><span class="n">01</span>Why System Design Matters</a>
+  <a href="#s02"><span class="n">02</span>Anatomy of a System</a>
+  <a href="#s03"><span class="n">03</span>The Design Method</a>
+  <a href="#s04"><span class="n">04</span>Functional vs Non-Functional</a>
+  <a href="#s05"><span class="n">05</span>The Non-Functional Vocabulary</a>
+  <a href="#s06"><span class="n">06</span>Numbers Every Designer Knows</a>
+  <a href="#s07"><span class="n">07</span>Back-of-Envelope Estimation</a>
+  <a href="#s08"><span class="n">08</span>Trade-off Thinking</a>
+  <a href="#s09"><span class="n">09</span>Availability &amp; the Nines</a>
+  <a href="#s10"><span class="n">10</span>The Scaling Story</a>
+  <a href="#s11"><span class="n">11</span>Diagrams &amp; Series Notation</a>
+  <a href="#s12"><span class="n">12</span>Worked Example A &middot; Payment API</a>
+  <a href="#s13"><span class="n">13</span>Worked Example B &middot; TM Pipeline</a>
+  <a href="#s14"><span class="n">14</span>Worked Example C &middot; KYC Consistency</a>
+  <a href="#s15"><span class="n">15</span>The Consultant's Lens</a>
+  <a href="#s16"><span class="n">16</span>Series Roadmap</a>
+  <a href="#s17"><span class="n">17</span>Glossary</a>
+  <a href="#s18"><span class="n">18</span>References &amp; Reading Order</a>
+</nav>
+
+<main>
+
+<!-- ============ 01 ============ -->
+<section id="s01">
+  <div class="sec-eyebrow">Section 01</div>
+  <h2>Why System Design Matters</h2>
+  <p class="lead">System design is the discipline of deciding how software is structured to meet requirements under real-world constraints &mdash; traffic, failure, cost, regulation, and change. It is where business intent becomes architecture, and where most large programmes quietly succeed or fail.</p>
+  <p>For a consultant, system design fluency is not about writing infrastructure code. It is about three abilities that clients pay for:</p>
+  <ul>
+    <li><strong>Translating ambition into requirements.</strong> "Real-time fraud detection" means nothing until someone commits to a latency budget, a throughput ceiling, and an availability target. The person who forces that conversation shapes the programme.</li>
+    <li><strong>Sizing before spending.</strong> A ten-minute back-of-envelope estimate distinguishes a &pound;2M platform from a &pound;20M one &mdash; before the RFP goes out, not after the overrun.</li>
+    <li><strong>Making trade-offs visible.</strong> Every architecture trades something for something else. Systems fail in production when a trade-off was made implicitly; programmes fail commercially when it was made invisibly.</li>
+  </ul>
+  <div class="callout key">
+    <div class="c-label">Why this matters in financial services</div>
+    In banking and financial crime compliance, system design decisions carry regulatory weight. A transaction monitoring platform that drops events under load is not just an engineering defect &mdash; it is a potential failure to monitor, with supervisory consequences. Throughout this series, worked examples lean on payment rails, monitoring pipelines, and KYC platforms because in these domains the non-functional requirements <em>are</em> the compliance requirements.
+  </div>
+  <p>This volume deliberately contains no technology choices. Databases, caches, queues, and AI serving stacks arrive in Volumes 03&ndash;13. What comes first is the reasoning framework those choices plug into.</p>
+</section>
+
+<!-- ============ 02 ============ -->
+<section id="s02">
+  <div class="sec-eyebrow">Section 02</div>
+  <h2>Anatomy of a System <span class="anim-badge">Animated</span></h2>
+  <p class="lead">Every networked system, from a startup app to a global payment network, is a variation on one canonical shape: clients make requests, intermediaries route and protect them, application logic acts on them, and state is read or written. Learn the shape once and every architecture diagram becomes legible.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">The Canonical Request Path</div>
+    <div class="a-sub">A single request travelling client &rarr; edge &rarr; application &rarr; state, and the response returning. This four-tier shape recurs in every volume of this series.</div>
+    <svg viewBox="0 0 860 190" xmlns="http://www.w3.org/2000/svg" aria-label="Animated request path from client through load balancer and app server to database">
+      <!-- connective lines -->
+      <line x1="150" y1="70" x2="240" y2="70" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="320" y1="70" x2="410" y2="70" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="490" y1="70" x2="580" y2="70" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="660" y1="70" x2="750" y2="70" stroke="#D6DCEA" stroke-width="2"/>
+      <!-- nodes -->
+      <g>
+        <rect x="70" y="40" width="80" height="60" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1.5"/>
+        <text x="110" y="66" font-family="Arial" font-size="12" font-weight="bold" fill="#404040" text-anchor="middle">CLIENT</text>
+        <text x="110" y="82" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">browser / app</text>
+      </g>
+      <g class="node-live">
+        <rect x="240" y="40" width="80" height="60" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/>
+        <text x="280" y="62" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">EDGE</text>
+        <text x="280" y="76" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">LB / gateway</text>
+        <text x="280" y="88" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">TLS / auth / route</text>
+      </g>
+      <g class="node-live">
+        <rect x="410" y="40" width="80" height="60" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/>
+        <text x="450" y="62" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">APP</text>
+        <text x="450" y="76" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">business logic</text>
+        <text x="450" y="88" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">stateless tier</text>
+      </g>
+      <g class="node-live">
+        <rect x="580" y="40" width="80" height="60" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/>
+        <text x="620" y="62" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">CACHE</text>
+        <text x="620" y="76" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">hot reads</text>
+        <text x="620" y="88" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">Vol 04</text>
+      </g>
+      <g>
+        <rect x="750" y="40" width="80" height="60" fill="#404040" stroke="#404040" stroke-width="1.5"/>
+        <text x="790" y="62" font-family="Arial" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle">STATE</text>
+        <text x="790" y="76" font-family="Arial" font-size="9" fill="#A7A9AC" text-anchor="middle">database</text>
+        <text x="790" y="88" font-family="Arial" font-size="9" fill="#A7A9AC" text-anchor="middle">Vol 03</text>
+      </g>
+      <!-- request packet -->
+      <g class="pkt-req"><circle cx="110" cy="120" r="6" fill="#007CC3"/></g>
+      <text x="70" y="145" font-family="Arial" font-size="10" fill="#007CC3" font-weight="bold">REQUEST &rarr;</text>
+      <!-- response packet -->
+      <g class="pkt-resp"><circle cx="110" cy="120" r="6" fill="#3699DA"/></g>
+      <text x="70" y="175" font-family="Arial" font-size="10" fill="#3699DA" font-weight="bold">&larr; RESPONSE</text>
+    </svg>
+    <div class="a-caption">Animation: the dark blue packet is the request travelling outbound; the light blue packet is the response returning. In print or reduced-motion mode this renders as a static diagram.</div>
+  </div>
+
+  <h3>The four tiers, and what each one is for</h3>
+  <table>
+    <tr><th>Tier</th><th>Role</th><th>Typical components</th><th>Deep dive</th></tr>
+    <tr><td><strong>Client</strong></td><td>Originates requests, renders responses, holds session context</td><td>Browser, mobile app, partner system, another service</td><td>Vol 02</td></tr>
+    <tr><td><strong>Edge</strong></td><td>Terminates TLS, authenticates, rate-limits, routes to healthy instances</td><td>Load balancer, API gateway, CDN, WAF</td><td>Vol 02</td></tr>
+    <tr><td><strong>Application</strong></td><td>Executes business logic; ideally stateless so any instance can serve any request</td><td>Services, serverless functions, orchestration</td><td>Vol 07</td></tr>
+    <tr><td><strong>State</strong></td><td>Stores durable truth and hot working data</td><td>Databases, caches, object stores, queues, vector stores</td><td>Vols 03&ndash;05, 12</td></tr>
+  </table>
+  <div class="callout">
+    <div class="c-label">The one-sentence model</div>
+    A system is <strong>stateless compute wrapped around carefully managed state</strong>. Almost every scaling technique in this series is a way of either multiplying the stateless part (easy) or partitioning, replicating, and caching the stateful part (hard). If you retain one idea from this section, retain this asymmetry.
+  </div>
+</section>
+
+<!-- ============ 03 ============ -->
+<section id="s03">
+  <div class="sec-eyebrow">Section 03</div>
+  <h2>The Design Method</h2>
+  <p class="lead">Good designers follow a repeatable sequence. It looks slow and it is fast &mdash; because it prevents the expensive failure mode of architecting the wrong system beautifully.</p>
+  <div class="stage-grid">
+    <div class="stage"><div class="s-num">1</div><div class="s-title">Clarify requirements</div>Functional scope and non-functional targets. Force numbers: users, QPS, latency, availability, retention.</div>
+    <div class="stage"><div class="s-num">2</div><div class="s-title">Estimate scale</div>Back-of-envelope arithmetic for traffic, storage, and bandwidth. Decide which axis dominates the design.</div>
+    <div class="stage"><div class="s-num">3</div><div class="s-title">Sketch the shape</div>High-level component diagram on the canonical request path. Name the data flows before the products.</div>
+    <div class="stage"><div class="s-num">4</div><div class="s-title">Deep-dive the hard part</div>Every design has one or two components that carry the risk. Design those in detail; keep the rest conventional.</div>
+    <div class="stage"><div class="s-num">5</div><div class="s-title">Interrogate the design</div>Failure modes, bottlenecks, cost, operability, governance. What breaks first, and who notices?</div>
+  </div>
+  <p>Two disciplines make the method work:</p>
+  <ul>
+    <li><strong>Requirements before boxes.</strong> A diagram drawn before targets are agreed is decoration. Steps 1&ndash;2 produce the numbers that make step 3 falsifiable.</li>
+    <li><strong>Conventional by default, novel where it pays.</strong> Innovation budget is finite. Spend it on the component that differentiates the system &mdash; the detection engine, the matching logic &mdash; and use boring, proven patterns everywhere else.</li>
+  </ul>
+  <div class="callout warn">
+    <div class="c-label">Anti-pattern</div>
+    <strong>Product-first design.</strong> "We'll use Kafka and Kubernetes" is not an architecture &mdash; it is a shopping list. Technology selection is step 6, after the design method has established what properties the system must have. Vendor conversations go better when you arrive with requirements they must satisfy rather than products you have pre-chosen.
+  </div>
+</section>
+
+<!-- ============ 04 ============ -->
+<section id="s04">
+  <div class="sec-eyebrow">Section 04</div>
+  <h2>Functional vs Non-Functional Requirements</h2>
+  <p class="lead">Functional requirements describe what the system does; non-functional requirements (NFRs) describe how well it must do it. Systems are rarely redesigned because the functionality was wrong &mdash; they are redesigned because the NFRs were never made explicit.</p>
+  <table>
+    <tr><th>Dimension</th><th>Functional</th><th>Non-functional</th></tr>
+    <tr><td>Question answered</td><td>What behaviours must exist?</td><td>Under what conditions, at what quality, at what cost?</td></tr>
+    <tr><td>Example (payments)</td><td>"Accept a payment instruction and route it to the correct scheme"</td><td>"Authorize in &lt;200ms at p99, at 5,000 TPS peak, at 99.99% availability"</td></tr>
+    <tr><td>Example (fincrime)</td><td>"Screen every customer against sanctions lists"</td><td>"Screen within 2s of onboarding, rescreen the full book within 4h of a list update"</td></tr>
+    <tr><td>Who usually owns it</td><td>Product / business analysts</td><td>Often nobody &mdash; which is the problem</td></tr>
+    <tr><td>Where it fails</td><td>Visible in UAT</td><td>Visible in production, under load, on the worst day</td></tr>
+  </table>
+  <h3>Extracting NFRs when the client hasn't stated them</h3>
+  <p>Clients rarely volunteer NFRs; they volunteer adjectives &mdash; "fast", "reliable", "scalable", "real-time". The consultant's job is conversion. Four questions do most of the work:</p>
+  <ul>
+    <li><strong>"How slow is too slow?"</strong> converts "fast" into a latency budget with a percentile attached.</li>
+    <li><strong>"What happens if it's down for an hour?"</strong> converts "reliable" into an availability target and a recovery objective &mdash; and often reveals that different flows deserve different targets.</li>
+    <li><strong>"What does peak look like &mdash; and what's the event that doubles it?"</strong> converts "scalable" into a throughput number and a growth assumption (Black Friday, a sanctions list update, a viral moment).</li>
+    <li><strong>"Who is harmed if data is stale, and by how much?"</strong> converts "real-time" into a freshness/consistency requirement &mdash; the most misused term in the industry.</li>
+  </ul>
+  <div class="callout key">
+    <div class="c-label">Field note</div>
+    "Real-time" in client conversations spans five orders of magnitude &mdash; from a card authorization (&lt;100ms) to an intraday risk refresh (minutes). Never leave the phrase unquantified in a requirements document. Write the number, the percentile, and the measurement point (<em>where</em> latency is measured matters as much as the number).
+  </div>
+</section>
+
+<!-- ============ 05 ============ -->
+<section id="s05">
+  <div class="sec-eyebrow">Section 05</div>
+  <h2>The Non-Functional Vocabulary</h2>
+  <p class="lead">Seven words carry most system design conversations. Each has a precise meaning, a unit, and a cost. This vocabulary recurs in every later volume &mdash; internalize it here.</p>
+
+  <h3>Latency &amp; percentiles</h3>
+  <p><strong>Latency</strong> is the time to serve one request. It is reported at percentiles, never averages: <span class="mono" style="font-family:var(--mono);color:var(--deep-blue);font-weight:bold;">p50</span> (median), <span style="font-family:var(--mono);color:var(--deep-blue);font-weight:bold;">p99</span> (1 in 100 requests is slower), <span style="font-family:var(--mono);color:var(--deep-blue);font-weight:bold;">p99.9</span>. Averages hide the tail, and the tail is where users and regulators live: a customer who retries a slow payment three times experiences the tail three times. Tail latency also compounds &mdash; a request that fans out to 10 downstream services experiences the <em>worst</em> of 10 draws, so a service that is slow 1% of the time makes the composite slow nearly 10% of the time.</p>
+  <h3>Throughput</h3>
+  <p><strong>Throughput</strong> is work per unit time &mdash; requests/sec (QPS/RPS), transactions/sec (TPS), events/sec, MB/s. Latency and throughput are related but distinct: a system can be low-latency at low load and collapse at high load. Design conversations must always state throughput at <em>peak</em>, not average &mdash; and peak-to-average ratios of 3&ndash;10&times; are normal in payments and retail banking.</p>
+  <h3>Availability</h3>
+  <p><strong>Availability</strong> is the fraction of time (or of requests) the system serves correctly, written in "nines" &mdash; Section 09 treats it fully. The key discipline: availability is a <em>per-flow</em> property. The payment authorization path may need 99.99% while the statement download path tolerates 99.9% &mdash; and building everything to the strictest target multiplies cost.</p>
+  <h3>Consistency</h3>
+  <p><strong>Consistency</strong> is the guarantee about what readers see after writers write. <em>Strong</em> consistency means every read reflects the latest write; <em>eventual</em> consistency means replicas converge over time and a read may be stale. This single word carries an entire volume of consequences <span class="xref">Vol 06</span> &mdash; for now, hold the intuition that strong consistency costs latency and availability, and staleness costs correctness. Which cost is acceptable depends on the flow: an account balance check before a &pound;50k transfer must be strong; a marketing dashboard can lag by minutes.</p>
+  <h3>Durability</h3>
+  <p><strong>Durability</strong> is the guarantee that acknowledged data survives failures &mdash; expressed in replicas, zones, and backup/restore points. In regulated domains durability requirements come from record-keeping rules (e.g. multi-year retention of monitoring alerts and case files), which makes them non-negotiable design inputs rather than tuning parameters.</p>
+  <h3>Scalability</h3>
+  <p><strong>Scalability</strong> is the shape of the cost/performance curve as load grows &mdash; not a binary property. A system "scales" if doubling resources roughly doubles capacity (<em>horizontal scaling</em>, adding machines) without redesign. <em>Vertical scaling</em> (bigger machines) is simpler but hits a ceiling. The deep treatment is in <span class="xref">Vol 07</span>.</p>
+  <h3>Cost</h3>
+  <p><strong>Cost</strong> is a first-class NFR, not an afterthought: infrastructure, licences, and &mdash; dominating both in most estimates &mdash; the engineering and operations effort a design demands. Every "harder" property above (lower latency, more nines, stronger consistency) bends the cost curve upward non-linearly. The designer's job is finding the knee of each curve.</p>
+
+  <div class="kpi-row">
+    <div class="kpi"><div class="k-num">p99</div><div class="k-cap">The percentile that matters. Averages hide the tail; the tail is the experience.</div></div>
+    <div class="kpi"><div class="k-num">3&ndash;10&times;</div><div class="k-cap">Typical peak-to-average traffic ratio in payments &amp; retail banking. Design for peak.</div></div>
+    <div class="kpi"><div class="k-num">+1 nine</div><div class="k-cap">Each added nine of availability roughly multiplies engineering cost &mdash; it is never linear.</div></div>
+    <div class="kpi"><div class="k-num">7 words</div><div class="k-cap">Latency, throughput, availability, consistency, durability, scalability, cost. The whole vocabulary.</div></div>
+  </div>
+</section>
+
+<!-- ============ 06 ============ -->
+<section id="s06">
+  <div class="sec-eyebrow">Section 06</div>
+  <h2>Numbers Every Designer Knows <span class="anim-badge">Animated</span></h2>
+  <p class="lead">Estimation runs on a small set of physical constants &mdash; how long operations actually take, across ten orders of magnitude. You don't memorize them precisely; you internalize the ladder so that "read from disk in a tight loop" triggers an alarm and "serve from memory" doesn't.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">The Latency Ladder</div>
+    <div class="a-sub">Approximate operation times, log-scale intuition. Each rung is roughly 10&times; the previous. Bars are drawn to a compressed visual scale &mdash; the real span is a factor of ~10<sup>9</sup>.</div>
+    <div class="lat-row"><div class="l-label">L1 cache reference</div><div class="l-track"><div class="l-bar" style="--bw:3%"></div></div><div class="l-val">~1 ns</div></div>
+    <div class="lat-row"><div class="l-label">Main memory reference</div><div class="l-track"><div class="l-bar" style="--bw:8%"></div></div><div class="l-val">~100 ns</div></div>
+    <div class="lat-row"><div class="l-label">Read 1 MB sequentially from memory</div><div class="l-track"><div class="l-bar" style="--bw:15%"></div></div><div class="l-val">~10 &micro;s</div></div>
+    <div class="lat-row"><div class="l-label">SSD random read</div><div class="l-track"><div class="l-bar" style="--bw:24%"></div></div><div class="l-val">~100 &micro;s</div></div>
+    <div class="lat-row hi"><div class="l-label">Round trip within a data centre</div><div class="l-track"><div class="l-bar" style="--bw:30%"></div></div><div class="l-val">~0.5 ms</div></div>
+    <div class="lat-row"><div class="l-label">Read 1 MB sequentially from SSD</div><div class="l-track"><div class="l-bar" style="--bw:34%"></div></div><div class="l-val">~1 ms</div></div>
+    <div class="lat-row"><div class="l-label">HDD seek</div><div class="l-track"><div class="l-bar" style="--bw:46%"></div></div><div class="l-val">~10 ms</div></div>
+    <div class="lat-row hi"><div class="l-label">Round trip same continent (e.g. NY &harr; Chicago)</div><div class="l-track"><div class="l-bar" style="--bw:58%"></div></div><div class="l-val">~20&ndash;40 ms</div></div>
+    <div class="lat-row hi"><div class="l-label">Round trip cross-Atlantic</div><div class="l-track"><div class="l-bar" style="--bw:74%"></div></div><div class="l-val">~70&ndash;90 ms</div></div>
+    <div class="lat-row hi"><div class="l-label">Round trip halfway around the world</div><div class="l-track"><div class="l-bar" style="--bw:92%"></div></div><div class="l-val">~150&ndash;300 ms</div></div>
+    <div class="a-caption">Light-blue rungs are network hops &mdash; the ones geography imposes and no vendor can remove. Values are order-of-magnitude working figures for estimation, not benchmarks.</div>
+  </div>
+
+  <h3>What the ladder teaches</h3>
+  <ul>
+    <li><strong>Memory is ~1,000&times; faster than SSD, which is ~10&times; faster than spinning disk.</strong> This is why caching (Vol 04) exists as a discipline, not a trick.</li>
+    <li><strong>The speed of light is a design constraint.</strong> A "sub-100ms globally" requirement cannot be met from one region &mdash; a cross-Atlantic round trip alone spends most of the budget. Geographic latency requirements force geographic architecture.</li>
+    <li><strong>Sequential beats random.</strong> Reading 1 MB sequentially from SSD costs about the same as ten random reads. Log-structured designs (Vol 05) exploit exactly this.</li>
+    <li><strong>One network hop &asymp; thousands of memory operations.</strong> Chatty service-to-service designs pay this toll on every call &mdash; the case for batching and for thinking hard before splitting a service (Vol 07).</li>
+  </ul>
+
+  <h3>Powers-of-ten anchors</h3>
+  <table class="neutral">
+    <tr><th>Quantity</th><th>Working figure</th><th>Use it for</th></tr>
+    <tr><td>Seconds per day</td><td class="mono">~86,400 (use 10<sup>5</sup>)</td><td>Converting daily volumes to per-second rates</td></tr>
+    <tr><td>1M requests/day</td><td class="mono">&asymp; 12 QPS average</td><td>The single most useful conversion in estimation</td></tr>
+    <tr><td>Days per year</td><td class="mono">~365 (use 400 for margin)</td><td>Retention and storage growth</td></tr>
+    <tr><td>Character / byte</td><td class="mono">1 B (ASCII), 2&ndash;4 B (Unicode)</td><td>Sizing text records</td></tr>
+    <tr><td>Typical JSON event</td><td class="mono">0.5&ndash;2 KB</td><td>Payment messages, log events, alerts</td></tr>
+    <tr><td>KB &rarr; MB &rarr; GB &rarr; TB &rarr; PB</td><td class="mono">10<sup>3</sup> steps</td><td>Keeping units honest under pressure</td></tr>
+  </table>
+</section>
+
+<!-- ============ 07 ============ -->
+<section id="s07">
+  <div class="sec-eyebrow">Section 07</div>
+  <h2>Back-of-Envelope Estimation</h2>
+  <p class="lead">Estimation is not about precision &mdash; it is about getting the order of magnitude right, fast, so that design and commercial conversations are grounded. The method is always the same four moves.</p>
+  <div class="stage-grid" style="grid-template-columns:repeat(4,1fr);">
+    <div class="stage"><div class="s-num">1</div><div class="s-title">State assumptions</div>Users, actions per user, event sizes, retention. Write them down &mdash; the assumptions are the deliverable.</div>
+    <div class="stage"><div class="s-num">2</div><div class="s-title">Convert to rates</div>Daily volumes &divide; 10<sup>5</sup> &rarr; average QPS. Multiply by the peak factor (3&ndash;10&times;).</div>
+    <div class="stage"><div class="s-num">3</div><div class="s-title">Derive storage &amp; bandwidth</div>Rate &times; size &times; retention. Add replication factor (usually 3&times;) and index overhead (~30%).</div>
+    <div class="stage"><div class="s-num">4</div><div class="s-title">Sanity-check</div>Compare against the latency ladder and known systems. Does the answer smell right? Round aggressively.</div>
+  </div>
+  <div class="callout">
+    <div class="c-label">The consultant's rule</div>
+    Round to one significant figure and state the peak factor explicitly. "About 600 TPS average, plan for 3,000 at peak, assumptions attached" is a defensible position. "587.3 TPS" is false precision that invites attack on the decimals instead of discussion of the assumptions.
+  </div>
+  <p>Sections 12&ndash;13 apply this method end-to-end on a payment API and a transaction monitoring pipeline. The arithmetic is deliberately simple &mdash; the skill is choosing defensible assumptions and knowing the conversions cold.</p>
+</section>
+
+<!-- ============ 08 ============ -->
+<section id="s08">
+  <div class="sec-eyebrow">Section 08</div>
+  <h2>Trade-off Thinking</h2>
+  <p class="lead">There are no correct architectures, only fitting ones. Trade-off thinking is the habit of asking, for every desirable property, "paid for with what?" &mdash; and writing the answer down where the client can see it.</p>
+
+  <h3>CAP: the famous one, stated carefully</h3>
+  <p>The CAP theorem says a distributed data system, <em>during a network partition</em>, must choose between <strong>consistency</strong> (every read sees the latest write) and <strong>availability</strong> (every request gets a response). The common misreading is "pick two of three" as a permanent menu. The accurate reading: partitions are rare but inevitable, and CAP only dictates behaviour <em>while one is happening</em>. A CP system refuses some requests to stay correct; an AP system keeps answering and reconciles later.</p>
+  <h3>PACELC: the useful one</h3>
+  <p>PACELC extends CAP to the 99.9% of life without partitions: <strong>if Partitioned, trade Availability vs Consistency; Else, trade Latency vs Consistency.</strong> Even in a healthy cluster, strong consistency requires coordination between replicas, and coordination costs round trips. This is the trade-off you actually feel daily: synchronous replication for correctness, or asynchronous for speed. The mechanics &mdash; quorums, consensus, replication lag &mdash; are the subject of <span class="xref">Vol 06</span>.</p>
+
+  <h3>The recurring trade-off pairs</h3>
+  <table>
+    <tr><th>You want more&hellip;</th><th>You typically pay with&hellip;</th><th>Classic FS example</th></tr>
+    <tr><td>Consistency</td><td>Latency, availability</td><td>Core ledger: synchronous commit, strong reads &mdash; slower, safer</td></tr>
+    <tr><td>Availability</td><td>Consistency, cost (redundancy)</td><td>Card authorization: stand-in processing answers even when the issuer host is unreachable, reconciled later</td></tr>
+    <tr><td>Latency</td><td>Freshness, cost, geography</td><td>Sanctions screening cache: fast lookups against a list that is minutes old &mdash; acceptable only with a defined refresh SLA</td></tr>
+    <tr><td>Throughput</td><td>Latency (batching), complexity (partitioning)</td><td>Monitoring pipeline: micro-batches raise events/sec but add seconds of detection delay</td></tr>
+    <tr><td>Durability</td><td>Latency (sync replication), cost (copies)</td><td>SAR case records: multi-zone synchronous writes, multi-year retention</td></tr>
+    <tr><td>Simplicity</td><td>Headroom for future scale</td><td>The monolith that runs the first three years perfectly well &mdash; often the right call (Vol 07)</td></tr>
+  </table>
+
+  <div class="callout key">
+    <div class="c-label">The governance clause</div>
+    In regulated environments a fourth axis joins latency, cost, and scale: <strong>governability</strong> &mdash; can you explain, audit, and control what the system did? A design that is faster but unexplainable is not a valid trade in a compliance context. This clause returns with force in the AI volumes <span class="xref">Vols 11&ndash;13</span>, where model-driven components make it the binding constraint.
+  </div>
+</section>
+
+<!-- ============ 09 ============ -->
+<section id="s09">
+  <div class="sec-eyebrow">Section 09</div>
+  <h2>Availability &amp; the Language of Nines</h2>
+  <p class="lead">Availability targets are commitments about downtime, expressed as "nines". The table converts nines into human time &mdash; the conversion that makes the cost of each extra nine visible to a steering committee.</p>
+  <table>
+    <tr><th>Target</th><th>"Nines"</th><th>Downtime / year</th><th>Downtime / month</th><th>What it takes</th></tr>
+    <tr><td>99%</td><td>Two</td><td>~3.7 days</td><td>~7.3 h</td><td>Single server, manual recovery, business hours support</td></tr>
+    <tr><td>99.9%</td><td>Three</td><td>~8.8 h</td><td>~44 min</td><td>Redundant instances, health checks, automated restart</td></tr>
+    <tr><td>99.99%</td><td>Four</td><td>~53 min</td><td>~4.4 min</td><td>Multi-zone, automated failover, mature on-call, chaos-tested</td></tr>
+    <tr><td>99.999%</td><td>Five</td><td>~5.3 min</td><td>~26 s</td><td>Multi-region active-active, no human in the recovery loop</td></tr>
+  </table>
+  <h3>SLA, SLO, SLI &mdash; three letters, three jobs</h3>
+  <ul>
+    <li><strong>SLI</strong> (indicator): the measurement &mdash; e.g. fraction of authorization requests answered correctly in &lt;200ms.</li>
+    <li><strong>SLO</strong> (objective): the internal target on that SLI &mdash; e.g. 99.95% over 30 days. Owned by engineering; drives the error budget.</li>
+    <li><strong>SLA</strong> (agreement): the external, contractual promise &mdash; almost always looser than the SLO, with remedies attached.</li>
+  </ul>
+  <p>Two consequences worth carrying into every engagement. First, <strong>availability composes multiplicatively</strong>: a request that traverses five components each at 99.9% inherits roughly 99.5% &mdash; serial chains eat nines. Second, <strong>an error budget reframes reliability as a spendable resource</strong>: a 99.95% SLO grants ~22 minutes of monthly failure, and a team that has spent none of it can afford to ship faster. Observability &mdash; how you measure any of this &mdash; is <span class="xref">Vol 09</span>.</p>
+</section>
+
+<!-- ============ 10 ============ -->
+<section id="s10">
+  <div class="sec-eyebrow">Section 10</div>
+  <h2>The Scaling Story <span class="anim-badge">Animated</span></h2>
+  <p class="lead">Almost every system that grows retraces the same six-stage journey. Knowing the story lets you place any client system on the arc &mdash; and predict its next bottleneck before it arrives.</p>
+  <div class="anim-frame">
+    <div class="a-title">Six Stages of Scale</div>
+    <div class="a-sub">The highlight cycles through the stages in sequence &mdash; each stage exists to relieve the bottleneck the previous one exposed.</div>
+    <div class="scale-strip">
+      <div class="st"><div class="t">1 &middot; Single server</div>App + database on one box. Bottleneck: everything shares one machine's fate.</div>
+      <div class="st"><div class="t">2 &middot; Separate the database</div>App tier and DB tier. Bottleneck: one app server's capacity.</div>
+      <div class="st"><div class="t">3 &middot; Horizontal app tier + LB</div>Stateless app instances behind a load balancer. Bottleneck: every read hits the database.</div>
+      <div class="st"><div class="t">4 &middot; Cache + read replicas</div>Hot reads served from memory; reads fan to replicas. Bottleneck: write volume &amp; data size.</div>
+      <div class="st"><div class="t">5 &middot; Partition &amp; async</div>Shard the data; move slow work to queues. Bottleneck: coordination &amp; operational complexity.</div>
+      <div class="st"><div class="t">6 &middot; Multi-region</div>Serve users near them; survive regional loss. Bottleneck: consistency across geography.</div>
+    </div>
+    <div class="a-caption">Stages 3&ndash;4 solve read scale cheaply. Stages 5&ndash;6 are step-changes in complexity &mdash; enter them because a measured bottleneck demands it, not because a reference architecture shows them.</div>
+  </div>
+  <p>Three lessons the story encodes:</p>
+  <ul>
+    <li><strong>Reads scale easily; writes and state scale hard.</strong> Caching and replicas (stage 4) are afternoon projects. Sharding (stage 5) changes your data model, your queries, and your operations forever <span class="xref">Vol 03</span>.</li>
+    <li><strong>Each stage is a valid destination.</strong> A mid-tier bank's internal case management system may live happily at stage 3 for a decade. Maturity is matching the stage to the load, not maximizing the stage.</li>
+    <li><strong>Complexity is the price of the later stages</strong> &mdash; paid in on-call burden, testing difficulty, and cognitive load. The full patterns catalogue is <span class="xref">Vol 07</span>; resilience at each stage is <span class="xref">Vol 08</span>.</li>
+  </ul>
+</section>
+
+<!-- ============ 11 ============ -->
+<section id="s11">
+  <div class="sec-eyebrow">Section 11</div>
+  <h2>Diagrams &amp; Series Notation</h2>
+  <p class="lead">Architecture diagrams are the working language of design reviews. This series uses one consistent visual grammar &mdash; learn it here, read every later volume faster.</p>
+  <table class="neutral">
+    <tr><th>Element</th><th>Meaning in this series</th></tr>
+    <tr><td><strong>White box, grey border</strong></td><td>External actor &mdash; client, partner system, user</td></tr>
+    <tr><td><strong>Pale-blue box, blue border</strong></td><td>System component under design (compute, routing)</td></tr>
+    <tr><td><strong>Dark (pavement) box</strong></td><td>Stateful store &mdash; database, log, object store</td></tr>
+    <tr><td><strong>Solid line</strong></td><td>Synchronous call &mdash; the caller waits</td></tr>
+    <tr><td><strong>Animated dashed line</strong></td><td>Asynchronous flow &mdash; events, streams, queues</td></tr>
+    <tr><td><strong>Moving dot</strong></td><td>A request or event traversing the path</td></tr>
+    <tr><td><strong>Vol pill</strong> <span class="xref">Vol 0X</span></td><td>Forward reference &mdash; this component gets a full treatment later</td></tr>
+  </table>
+  <p>Three habits for drawing diagrams that survive contact with a design review:</p>
+  <ul>
+    <li><strong>Label the arrows, not just the boxes.</strong> "App &rarr; DB" says nothing; "App &rarr; DB: write payment record, sync, &lt;10ms budget" is a design statement someone can challenge.</li>
+    <li><strong>One level of abstraction per diagram.</strong> A context diagram, a container diagram, and a component deep-dive are three drawings, not one crowded canvas (the C4 model formalizes this).</li>
+    <li><strong>Draw the failure path too.</strong> The happy path is marketing; the diagram showing what happens when the cache is cold or the region is down is architecture.</li>
+  </ul>
+</section>
+
+<!-- ============ 12 ============ -->
+<section id="s12">
+  <div class="sec-eyebrow">Section 12</div>
+  <h2>Worked Example A &middot; Requirements Workshop: Real-Time Payment API</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Requirements</span>
+    <h3>The brief</h3>
+    <p>A mid-size bank is exposing a payment initiation API for its corporate clients. The sponsor's requirement, verbatim: <em>"It needs to be fast, always available, and handle our growth."</em> You have 45 minutes with the product owner and the head of payments operations.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Pin the functional scope first.</strong> Initiate, check status, cancel-before-cutoff. Three operations &mdash; not "a payments platform". Scope discipline halves the design space before any NFR is discussed.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Convert "fast".</strong> Q: "The client's ERP submits a batch and a user watches a screen &mdash; how long before doubt sets in?" A: a few seconds for acknowledgement; settlement is scheme-dependent. Requirement written: <em>synchronous acknowledgement &lt;500ms p99, measured at the gateway; status accurate within 5s of scheme response.</em> Note the split &mdash; acknowledgement latency and settlement latency are different promises.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Convert "always available".</strong> Q: "An hour's outage on a Tuesday morning &mdash; what happens?" A: corporate clients miss payroll cutoffs; regulator notification above a threshold. Requirement: <em>99.95% monthly on the initiation path (&asymp;22 min/month budget), with a degraded mode that queues instructions when the scheme connection is down rather than rejecting them.</em> The degraded mode is the insight &mdash; availability of <em>acceptance</em> matters more than availability of <em>end-to-end completion</em>.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Convert "our growth".</strong> Current volume: ~400k instructions/day, concentrated 08:00&ndash;11:00. That is ~5 QPS average but ~40&ndash;50 QPS in the morning window, with month-end doubling it. Requirement: <em>sustain 100 QPS, burst 200, with a stated path to 5&times; in three years.</em></div></div>
+    <div class="w-step"><div class="n">5</div><div class="t"><strong>Surface the silent NFRs nobody volunteered.</strong> Idempotency (an ERP will retry &mdash; the same instruction must not pay twice), auditability (every state transition logged, 7-year retention), and sanctions screening in-path (adds a latency dependency you must budget: does screening's 300ms live inside your 500ms?).</div></div>
+    <div class="w-step"><div class="n">6</div><div class="t"><strong>Play back the trade-offs.</strong> One slide: the 500ms budget with screening in-path forces either a faster screening SLA from the vendor or an accept-then-screen model with a hold state &mdash; a business decision, surfaced by arithmetic, made by the client. That slide is the deliverable.</div></div>
+  </div>
+  <div class="callout">
+    <div class="c-label">What made this work</div>
+    Every adjective left the room as a number with a percentile, a measurement point, and an owner. The design itself &mdash; gateways, queues, idempotency keys &mdash; can now be delegated confidently, because the target it must hit is written down.
+  </div>
+</section>
+
+<!-- ============ 13 ============ -->
+<section id="s13">
+  <div class="sec-eyebrow">Section 13</div>
+  <h2>Worked Example B &middot; Capacity Estimation: Transaction Monitoring Pipeline</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Estimation</span>
+    <h3>The brief</h3>
+    <p>A retail bank with 8 million customers is replacing its overnight-batch AML transaction monitoring with a near-real-time pipeline. The programme director asks: <em>"Roughly what are we sizing for &mdash; events, storage, throughput?"</em> You have a whiteboard and ten minutes.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Assumptions on the board first.</strong> 8M customers; ~1.5 monitored transactions/customer/day blended (cards, transfers, direct debits) &rarr; <em>~12M events/day</em>. Enriched monitoring event ~2 KB (raw payment + customer context + risk features). Retention: 5 years of events for lookback and model retraining; alerts and cases longer.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Throughput.</strong><span class="math">12M events/day &divide; 10&#8309; s/day &asymp; 120 events/s average<br/>Peak factor &times;5 (paydays, Black Friday) &rarr; design for ~600/s, burst 1,000/s</span>A few hundred events per second sustained, ~1,000 at burst &mdash; well within one modestly-sized streaming cluster. The number kills any "we need exotic infrastructure" argument on day one.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Storage.</strong><span class="math">12M &times; 2 KB &asymp; 24 GB/day &rarr; &times;365 &asymp; ~9 TB/year raw<br/>&times;5 years &asymp; 45 TB &rarr; &times;3 replication + ~30% index &asymp; ~175 TB</span>Call it ~200 TB &mdash; a real but unexceptional footprint. The design consequence: hot/cold tiering. Recent months on fast storage for investigation queries; older years on cheap object storage for lookback and retraining <span class="xref">Vol 03</span>.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>The derived number that actually matters: alert volume.</strong> At a typical 0.3&ndash;0.5% alert rate, 12M events/day yields ~40&ndash;60k alerts/day &mdash; instantly visible as an operational impossibility for a few hundred investigators. The estimation exercise has quietly re-scoped the programme: the binding constraint is not events/sec, it is alert quality &mdash; detection precision, entity-centric consolidation, and triage. Infrastructure was never the hard part.</div></div>
+    <div class="w-step"><div class="n">5</div><div class="t"><strong>Sanity check and caveat.</strong> Cross-check against the ladder: 600 events/s &times; 2 KB = ~1.2 MB/s sustained ingest &mdash; trivial bandwidth. State the sensitivity: if scope expands to include card authorizations pre-settlement, volumes rise ~10&times;; the architecture should not preclude it.</div></div>
+  </div>
+  <div class="callout key">
+    <div class="c-label">The pattern to notice</div>
+    In both examples the arithmetic took minutes, and its real product was a <em>reframed conversation</em>: from "how big a cluster" to "where is the binding constraint". That is what estimation is for.
+  </div>
+</section>
+
+<!-- ============ 14 ============ -->
+<section id="s14">
+  <div class="sec-eyebrow">Section 14</div>
+  <h2>Worked Example C &middot; Trade-off Decision: KYC Platform Consistency</h2>
+  <div class="scenario adv">
+    <span class="sc-tag">Scenario &middot; Trade-off</span>
+    <h3>The brief</h3>
+    <p>A KYC platform holds customer risk ratings consumed by two flows: <strong>(a)</strong> onboarding decisions and payment holds &mdash; where acting on a stale rating is a regulatory exposure &mdash; and <strong>(b)</strong> portfolio dashboards and MI reporting. The platform team wants one answer: strong or eventual consistency?</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Reject the single answer.</strong> Consistency is a per-flow property, not a platform property. The correct output is a small decision table, not a slogan.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Flow (a): decisioning reads.</strong> A rating downgraded at 09:00 must gate the 09:00:05 payment. Requirement: read-your-writes at minimum, strong reads on the decision path. Price paid (PACELC): coordination latency on those reads and reduced availability during partitions &mdash; acceptable, because the alternative is decisions on stale risk.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Flow (b): analytical reads.</strong> A dashboard lagging minutes harms nobody, and pinning it to the strong path would tax the decisioning system with bulk query load. Requirement: eventually-consistent replicas with a <em>stated</em> freshness SLO (e.g. &le;5 min) &mdash; staleness bounded and documented is governance; staleness unbounded and unstated is risk.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Write the trade-off where the client can see it.</strong> Decision record: two read paths; the strong path costs ~10&ndash;20ms extra per read and refuses service during partitions rather than serving stale ratings; the eventual path is fast, cheap, and up to 5 minutes behind &mdash; signed off by compliance, not just engineering. The mechanics of delivering both from one platform (replicas, quorum reads, CQRS) are <span class="xref">Vol 06</span>.</div></div>
+  </div>
+</section>
+
+<!-- ============ 15 ============ -->
+<section id="s15">
+  <div class="sec-eyebrow">Section 15</div>
+  <h2>The Consultant's Lens</h2>
+  <p class="lead">Everything in this volume compresses into five questions you can ask in any architecture conversation, with no notebook and no diagram, and sound like the most useful person in the room &mdash; because the questions do real work.</p>
+  <table>
+    <tr><th>#</th><th>The question</th><th>What it exposes</th></tr>
+    <tr><td>1</td><td>"What are the numbers &mdash; peak throughput, latency budget at p99, availability target per flow?"</td><td>Whether NFRs exist, or only adjectives</td></tr>
+    <tr><td>2</td><td>"Where does the estimate say the binding constraint is?"</td><td>Whether sizing was done, and whether the money is pointed at the real bottleneck</td></tr>
+    <tr><td>3</td><td>"Which trade-offs were made deliberately, and where are they written down?"</td><td>Implicit decisions &mdash; the ones that fail in production and in audit</td></tr>
+    <tr><td>4</td><td>"What breaks first under 3&times; load, and who notices?"</td><td>The next stage of the scaling story, and the observability gap (Vol 09)</td></tr>
+    <tr><td>5</td><td>"Can we explain, audit, and override what this system did?"</td><td>Governability &mdash; the clause that becomes binding once AI components arrive (Vols 11&ndash;13)</td></tr>
+  </table>
+  <div class="callout">
+    <div class="c-label">Positioning note</div>
+    Notice that none of the five questions requires naming a product. Consultants add value one level above technology selection &mdash; at the level of requirements, constraints, and trade-offs. Vendors answer questions; consultants make sure the right questions are asked.
+  </div>
+</section>
+
+<!-- ============ 16 ============ -->
+<section id="s16">
+  <div class="sec-eyebrow">Section 16</div>
+  <h2>Series Roadmap</h2>
+  <p class="lead">Fourteen volumes, six arcs. Each volume is self-contained but assumes this one. The AI arc (Vols 11&ndash;13) is the series' deep dive &mdash; the infrastructure counterpart to the Agentic AI Series.</p>
+  <table class="neutral">
+    <tr><th>Arc</th><th>Vol</th><th>Title</th><th>Core question</th></tr>
+    <tr><td rowspan="2"><strong>I &middot; Foundations</strong></td><td>01</td><td><strong>Thinking in Systems</strong> (this volume)</td><td>How do designers reason?</td></tr>
+    <tr><td>02</td><td>Networking &amp; Communication</td><td>How do components talk &mdash; and at what cost?</td></tr>
+    <tr><td rowspan="3"><strong>II &middot; Building Blocks</strong></td><td>03</td><td>Storage &amp; Databases</td><td>Where does truth live?</td></tr>
+    <tr><td>04</td><td>Caching &amp; Content Delivery</td><td>How do we make reads cheap?</td></tr>
+    <tr><td>05</td><td>Messaging &amp; Streaming</td><td>How does work move without waiting?</td></tr>
+    <tr><td rowspan="3"><strong>III &middot; Distributed Core</strong></td><td>06</td><td>Consistency &amp; Consensus</td><td>How do machines agree?</td></tr>
+    <tr><td>07</td><td>Scalability Patterns</td><td>How do systems grow without redesign?</td></tr>
+    <tr><td>08</td><td>Reliability &amp; Resilience</td><td>How do systems fail well?</td></tr>
+    <tr><td rowspan="2"><strong>IV &middot; Operating at Scale</strong></td><td>09</td><td>Observability &amp; Performance</td><td>How do we see what's happening?</td></tr>
+    <tr><td>10</td><td>Security &amp; Multi-tenancy</td><td>How do we keep tenants and secrets apart?</td></tr>
+    <tr><td rowspan="3"><strong>V &middot; AI-Era Systems</strong></td><td>11</td><td>AI Infrastructure &amp; Model Serving</td><td>What does it take to serve models in production?</td></tr>
+    <tr><td>12</td><td>Retrieval &amp; Data Architecture for AI</td><td>How does knowledge reach the model?</td></tr>
+    <tr><td>13</td><td>Agentic System Infrastructure</td><td>What do autonomous systems run on &mdash; and how are they governed?</td></tr>
+    <tr><td><strong>VI &middot; Synthesis</strong></td><td>14</td><td>Canonical Designs Walkthrough</td><td>Can we do it end-to-end, under the clock?</td></tr>
+  </table>
+</section>
+
+<!-- ============ 17 ============ -->
+<section id="s17">
+  <div class="sec-eyebrow">Section 17</div>
+  <h2>Glossary</h2>
+  <dl class="glossary">
+    <dt>Availability</dt><dd>Fraction of time or requests a system serves correctly; expressed in nines. Composes multiplicatively across serial components.</dd>
+    <dt>Back-of-envelope estimation</dt><dd>Order-of-magnitude sizing of throughput, storage, and bandwidth from stated assumptions; precision to one significant figure.</dd>
+    <dt>CAP theorem</dt><dd>During a network partition, a distributed data system must choose between consistency and availability.</dd>
+    <dt>Consistency (strong / eventual)</dt><dd>Guarantee about what readers see after writes. Strong: reads reflect the latest write. Eventual: replicas converge; reads may be stale.</dd>
+    <dt>Durability</dt><dd>Guarantee that acknowledged data survives failure; delivered via replication, multi-zone placement, and backups.</dd>
+    <dt>Error budget</dt><dd>The permitted unreliability implied by an SLO (100% minus the target), treated as a spendable resource that gates release velocity.</dd>
+    <dt>Horizontal / vertical scaling</dt><dd>Adding more machines vs. bigger machines. Horizontal has no practical ceiling but requires statelessness or partitioning.</dd>
+    <dt>Idempotency</dt><dd>Property that repeating an operation has no additional effect &mdash; essential wherever clients retry (payments especially).</dd>
+    <dt>Latency (p50/p99/p99.9)</dt><dd>Time to serve one request, reported at percentiles. Tail percentiles dominate user experience and compound under fan-out.</dd>
+    <dt>NFR</dt><dd>Non-functional requirement: latency, throughput, availability, consistency, durability, scalability, cost, governability.</dd>
+    <dt>PACELC</dt><dd>Extension of CAP: if Partitioned, availability vs consistency; Else, latency vs consistency. The everyday trade-off.</dd>
+    <dt>Peak factor</dt><dd>Ratio of peak to average load; 3&ndash;10&times; is typical in payments and retail banking. Systems are sized to peak.</dd>
+    <dt>QPS / TPS</dt><dd>Queries (requests) or transactions per second &mdash; the standard throughput units. 1M/day &asymp; 12/s average.</dd>
+    <dt>Sharding / partitioning</dt><dd>Splitting a dataset across machines so no single node holds or serves all of it. The step-change in complexity of scaling stage 5.</dd>
+    <dt>SLA / SLO / SLI</dt><dd>Contractual promise / internal objective / underlying measurement, respectively. SLOs should be stricter than SLAs.</dd>
+    <dt>Stateless service</dt><dd>A service holding no request-specific state between calls, so any instance can serve any request &mdash; the precondition for easy horizontal scaling.</dd>
+    <dt>Tail latency</dt><dd>Latency at high percentiles; amplified by fan-out (a call touching N services experiences the worst of N draws).</dd>
+    <dt>Throughput</dt><dd>Work per unit time (QPS, TPS, events/s, MB/s). Related to but distinct from latency; always stated at peak.</dd>
+  </dl>
+</section>
+
+<!-- ============ 18 ============ -->
+<section id="s18">
+  <div class="sec-eyebrow">Section 18</div>
+  <h2>References &amp; Reading Order</h2>
+  <p class="lead">Primary and canonical sources for the concepts in this volume. Suggested order: 1 &rarr; 2 for the intellectual foundations, 3 &rarr; 5 for reliability practice, 6 &rarr; 8 for reference depth.</p>
+  <div class="ref-block"><span class="r-num">01</span><span class="r-src">Kleppmann &middot; O'Reilly</span><div class="r-title">Designing Data-Intensive Applications (Ch. 1: Reliable, Scalable, Maintainable Applications)</div><div class="r-url">dataintensive.net</div></div>
+  <div class="ref-block"><span class="r-num">02</span><span class="r-src">Abadi &middot; IEEE Computer</span><div class="r-title">Consistency Tradeoffs in Modern Distributed Database System Design (the PACELC paper)</div><div class="r-url">cs.umd.edu/~abadi/papers/abadi-pacelc.pdf</div></div>
+  <div class="ref-block"><span class="r-num">03</span><span class="r-src">Google SRE</span><div class="r-title">Site Reliability Engineering &mdash; Service Level Objectives &amp; Embracing Risk chapters</div><div class="r-url">sre.google/sre-book/service-level-objectives</div></div>
+  <div class="ref-block"><span class="r-num">04</span><span class="r-src">Brewer &middot; IEEE Computer</span><div class="r-title">CAP Twelve Years Later: How the "Rules" Have Changed</div><div class="r-url">infoq.com/articles/cap-twelve-years-later-how-the-rules-have-changed</div></div>
+  <div class="ref-block"><span class="r-num">05</span><span class="r-src">Dean &amp; Barroso &middot; CACM</span><div class="r-title">The Tail at Scale &mdash; why tail latency dominates at fan-out</div><div class="r-url">cacm.acm.org/research/the-tail-at-scale</div></div>
+  <div class="ref-block"><span class="r-num">06</span><span class="r-src">Jeff Dean &middot; Google</span><div class="r-title">Latency Numbers Every Programmer Should Know (updated interactive version by Colin Scott)</div><div class="r-url">colin-scott.github.io/personal_website/research/interactive_latency.html</div></div>
+  <div class="ref-block"><span class="r-num">07</span><span class="r-src">Simon Brown</span><div class="r-title">The C4 Model for Visualising Software Architecture</div><div class="r-url">c4model.com</div></div>
+  <div class="ref-block"><span class="r-num">08</span><span class="r-src">AWS</span><div class="r-title">Well-Architected Framework &mdash; Reliability &amp; Performance Efficiency pillars</div><div class="r-url">aws.amazon.com/architecture/well-architected</div></div>
+  <div class="callout" style="margin-top:20px;">
+    <div class="c-label">Next in the series</div>
+    <strong>Volume 02 &middot; Networking &amp; Communication</strong> &mdash; how components actually talk: HTTP and gRPC, REST vs event-driven contracts, API design, load balancing strategies, and CDNs; where each millisecond of Section 06's ladder is spent.
+  </div>
+</section>
+
+<div style="border-top:1px solid var(--rule);padding-top:18px;margin-top:40px;font-size:11px;color:var(--slate);letter-spacing:2px;text-transform:uppercase;">
+  System Design Series &middot; Vol 01 of 14 &middot; Thinking in Systems
+</div>
+
+</main>
+</div>
+<footer style="background:#182534;color:#A7A9AC;padding:26px 40px;font-size:12px;letter-spacing:1px;text-align:center;font-family:var(--mono,'JetBrains Mono',monospace);">Infosys Consulting&nbsp;·&nbsp;System Design Series&nbsp;·&nbsp;Vol. 01 of 14 — Thinking in Systems&nbsp;·&nbsp;<a href="index.html" style="color:#3699DA;text-decoration:none;">Series index →</a></footer>
+</body>
+</html>

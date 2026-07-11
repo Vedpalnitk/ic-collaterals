@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>System Design Series · Vol 02 · Networking & Communication</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&family=IBM+Plex+Sans:ital,wght@0,300..700;1,300..700&family=JetBrains+Mono:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --deep-blue:#182534; --blue:#007CC3; --lt-blue:#3699DA; --pavement:#404040;
+  --stone:#A7A9AC; --slate:#6D6E71; --tint-blue:#E6F2FA; --tint-stone:#F0F0F1;
+  --rule:#D6DCEA; --white:#FFFFFF;
+  --sev-high:#C0392B; --sev-med:#E67E22; --sev-low:#27AE60;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:Arial,Helvetica,sans-serif;color:var(--pavement);background:var(--white);font-size:15px;line-height:1.65;}
+
+/* ============ COVER PAGE ============ */
+.cover{min-height:100vh;background:var(--deep-blue);color:var(--white);display:flex;flex-direction:column;justify-content:space-between;padding:56px 72px;page-break-after:always;}
+.cover-top{display:flex;justify-content:space-between;align-items:flex-start;}
+.cover-series{font-size:12px;letter-spacing:4px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;}
+.cover-vol-badge{font-size:12px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;}
+.cover-mid{margin:40px 0;}
+.cover-volnum{font-size:110px;font-weight:bold;color:var(--lt-blue);line-height:1;opacity:.9;}
+.cover-title{font-size:64px;font-weight:bold;line-height:1.08;margin:18px 0 14px;max-width:900px;}
+.cover-subtitle{font-size:22px;color:var(--lt-blue);font-weight:bold;margin-bottom:22px;}
+.cover-lead{font-size:16px;color:#c9d3dc;max-width:760px;line-height:1.7;}
+.cover-throughline{margin-top:26px;padding:16px 22px;border-left:4px solid var(--lt-blue);background:rgba(54,153,218,.08);max-width:760px;font-size:15px;font-style:italic;color:#dbe6ef;}
+.cover-meta{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);margin-top:44px;}
+.cover-meta div{background:var(--deep-blue);padding:16px 18px;}
+.cover-meta .k{font-size:10px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;margin-bottom:6px;}
+.cover-meta .v{font-size:14px;font-weight:bold;color:var(--white);}
+.cover-foot{display:flex;justify-content:space-between;align-items:center;margin-top:40px;font-size:12px;color:var(--stone);letter-spacing:2px;text-transform:uppercase;}
+
+/* ============ LAYOUT GRID ============ */
+.grid{display:grid;grid-template-columns:280px 1fr;min-height:100vh;}
+nav.toc{background:var(--deep-blue);color:var(--white);padding:36px 0;position:sticky;top:0;height:100vh;overflow-y:auto;}
+nav.toc .toc-title{padding:0 26px 14px;font-size:11px;letter-spacing:3px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:12px;}
+nav.toc a{display:block;padding:7px 26px;color:#c9d3dc;text-decoration:none;font-size:12.5px;line-height:1.4;border-left:3px solid transparent;}
+nav.toc a:hover{background:rgba(54,153,218,.14);color:var(--white);border-left-color:var(--lt-blue);}
+nav.toc a .n{color:var(--lt-blue);font-weight:bold;margin-right:8px;}
+main{padding:56px 64px 80px;max-width:1060px;}
+
+/* ============ SECTION STRUCTURE ============ */
+section{margin-bottom:64px;}
+.sec-eyebrow{font-size:11px;letter-spacing:4px;color:var(--blue);text-transform:uppercase;font-weight:bold;margin-bottom:8px;}
+h2{font-size:30px;color:var(--pavement);margin-bottom:14px;line-height:1.2;}
+h3{font-size:19px;color:var(--pavement);margin:26px 0 10px;}
+h4{font-size:15px;color:var(--blue);margin:20px 0 8px;text-transform:uppercase;letter-spacing:1px;}
+p{margin-bottom:13px;max-width:860px;}
+strong{color:var(--pavement);}
+em{color:var(--slate);}
+ul,ol{margin:0 0 14px 24px;max-width:840px;}
+li{margin-bottom:7px;}
+.lead{font-size:17px;color:var(--slate);line-height:1.7;max-width:860px;margin-bottom:20px;}
+
+/* ============ COMPONENTS ============ */
+.callout{border-left:4px solid var(--blue);background:var(--tint-blue);padding:16px 20px;margin:18px 0;max-width:860px;}
+.callout .c-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:6px;}
+.callout.warn{border-left-color:var(--sev-med);background:#FDF3E7;}
+.callout.warn .c-label{color:var(--sev-med);}
+.callout.key{border-left-color:var(--deep-blue);background:var(--tint-stone);}
+.callout.key .c-label{color:var(--deep-blue);}
+
+.xref{display:inline-block;background:var(--tint-blue);color:var(--blue);font-size:11px;font-weight:bold;letter-spacing:1px;padding:2px 10px;border:1px solid var(--lt-blue);border-radius:10px;white-space:nowrap;}
+
+table{border-collapse:collapse;width:100%;max-width:900px;margin:16px 0 22px;font-size:13.5px;}
+th{background:var(--pavement);color:var(--white);text-align:left;padding:10px 14px;font-size:11px;letter-spacing:2px;text-transform:uppercase;}
+td{padding:10px 14px;border:1px solid var(--rule);vertical-align:top;}
+tr:nth-child(even) td{background:var(--tint-blue);}
+table.neutral tr:nth-child(even) td{background:var(--tint-stone);}
+td .mono{font-family:var(--mono);font-size:12.5px;color:var(--deep-blue);font-weight:bold;}
+
+.stage-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0;}
+.stage{background:var(--tint-stone);border-top:4px solid var(--lt-blue);padding:14px;font-size:12.5px;}
+.stage .s-num{font-size:22px;font-weight:bold;color:var(--lt-blue);font-style:italic;}
+.stage .s-title{font-weight:bold;margin:6px 0 6px;color:var(--pavement);font-size:13px;}
+
+.scenario{border:1px solid var(--rule);border-left:6px solid var(--blue);padding:20px 24px;margin:22px 0;max-width:900px;background:var(--white);}
+.scenario.adv{border-left-color:var(--deep-blue);}
+.scenario .sc-tag{display:inline-block;font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);padding:3px 12px;margin-bottom:10px;}
+.scenario.adv .sc-tag{background:var(--deep-blue);}
+.scenario h3{margin-top:4px;}
+
+.worked{background:var(--tint-stone);border:1px solid var(--rule);padding:26px 30px;margin:24px 0;max-width:920px;}
+.worked .w-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);display:inline-block;padding:4px 14px;margin-bottom:14px;}
+.worked .w-step{display:flex;gap:16px;margin-bottom:14px;}
+.worked .w-step .n{flex:0 0 34px;height:34px;border-radius:50%;background:var(--blue);color:var(--white);font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.worked .w-step .t{flex:1;font-size:14px;}
+.math{font-family:var(--mono);background:var(--white);border:1px solid var(--rule);padding:12px 16px;font-size:13px;color:var(--deep-blue);margin:10px 0;display:block;overflow-x:auto;}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0;max-width:920px;}
+.kpi{background:var(--white);border:1px solid var(--rule);border-top:4px solid var(--blue);padding:16px;}
+.kpi .k-num{font-size:30px;font-weight:bold;color:var(--blue);line-height:1.1;}
+.kpi .k-cap{font-size:11.5px;color:var(--slate);margin-top:6px;line-height:1.4;}
+
+.glossary dt{font-weight:bold;color:var(--blue);margin-top:14px;font-size:14.5px;}
+.glossary dd{margin-left:0;font-size:13.5px;color:var(--pavement);max-width:840px;}
+
+.ref-block{border:1px solid var(--rule);padding:14px 18px;margin-bottom:10px;max-width:880px;background:var(--white);}
+.ref-block .r-num{color:var(--blue);font-weight:bold;margin-right:10px;}
+.ref-block .r-src{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--slate);}
+.ref-block .r-title{font-weight:bold;font-size:14px;margin:2px 0;}
+.ref-block .r-url{font-family:var(--mono);font-size:12px;color:var(--lt-blue);word-break:break-all;}
+
+/* ============ ANIMATED DIAGRAMS ============ */
+.anim-frame{border:1px solid var(--rule);background:var(--white);padding:22px 24px 14px;margin:22px 0;max-width:920px;}
+.anim-frame .a-title{font-size:11px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:4px;}
+.anim-frame .a-sub{font-size:12.5px;color:var(--slate);margin-bottom:14px;}
+.anim-frame svg{width:100%;height:auto;display:block;}
+.anim-frame .a-caption{font-size:11.5px;color:var(--slate);margin-top:10px;border-top:1px solid var(--rule);padding-top:8px;}
+.anim-badge{display:inline-block;font-size:9px;letter-spacing:2px;color:var(--white);background:var(--lt-blue);padding:2px 8px;margin-left:8px;vertical-align:middle;border-radius:8px;}
+
+/* packet dot travelling the request path */
+@keyframes pkt-req{
+  0%{transform:translate(0,0);opacity:0;}
+  4%{opacity:1;}
+  22%{transform:translate(170px,0);}
+  38%{transform:translate(340px,0);}
+  40%{transform:translate(340px,0);}
+  58%{transform:translate(510px,0);}
+  60%{transform:translate(510px,0);}
+  78%{transform:translate(680px,0);}
+  96%{opacity:1;}
+  100%{transform:translate(680px,0);opacity:0;}
+}
+@keyframes pkt-resp{
+  0%,50%{transform:translate(680px,42px);opacity:0;}
+  54%{opacity:1;}
+  70%{transform:translate(453px,42px);}
+  85%{transform:translate(227px,42px);}
+  96%{opacity:1;}
+  100%{transform:translate(0,42px);opacity:0;}
+}
+.pkt-req{animation:pkt-req 6s linear infinite;}
+.pkt-resp{animation:pkt-resp 6s linear infinite;}
+@keyframes node-pulse{0%,100%{stroke-width:1.5;}50%{stroke-width:3.5;}}
+.node-live rect{animation:node-pulse 3s ease-in-out infinite;}
+
+/* latency ladder bars grow */
+@keyframes bar-grow{from{width:0;}to{width:var(--bw);}}
+.lat-row{display:flex;align-items:center;gap:14px;margin-bottom:9px;max-width:920px;}
+.lat-row .l-label{flex:0 0 300px;font-size:12.5px;text-align:right;color:var(--pavement);}
+.lat-row .l-track{flex:1;background:var(--tint-stone);height:20px;position:relative;}
+.lat-row .l-bar{height:100%;background:var(--blue);width:var(--bw);animation:bar-grow 1.6s ease-out both;}
+.lat-row.hi .l-bar{background:var(--lt-blue);}
+.lat-row .l-val{flex:0 0 110px;font-family:var(--mono);font-size:12px;color:var(--deep-blue);font-weight:bold;}
+
+/* scaling stages cycle-highlight */
+@keyframes stage-cycle{0%,100%{background:var(--tint-stone);border-top-color:var(--stone);}12%,22%{background:var(--tint-blue);border-top-color:var(--blue);}}
+.scale-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0;}
+.scale-strip .st{background:var(--tint-stone);border-top:4px solid var(--stone);padding:12px;font-size:11.5px;animation:stage-cycle 12s ease-in-out infinite;}
+.scale-strip .st:nth-child(1){animation-delay:0s;}
+.scale-strip .st:nth-child(2){animation-delay:2s;}
+.scale-strip .st:nth-child(3){animation-delay:4s;}
+.scale-strip .st:nth-child(4){animation-delay:6s;}
+.scale-strip .st:nth-child(5){animation-delay:8s;}
+.scale-strip .st:nth-child(6){animation-delay:10s;}
+.scale-strip .st .t{font-weight:bold;font-size:12px;color:var(--pavement);margin-bottom:4px;}
+
+/* dataflow dash animation for pipeline lines */
+@keyframes dashflow{to{stroke-dashoffset:-40;}}
+.flowline{stroke:#3699DA;stroke-width:2.5;stroke-dasharray:7 5;animation:dashflow 1.4s linear infinite;fill:none;}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media print{
+  *{animation:none !important;}
+  nav.toc{display:none;}
+  .grid{display:block;}
+  main{padding:30px;}
+  .cover{page-break-after:always;}
+  section{page-break-inside:avoid;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr;}
+  nav.toc{position:static;height:auto;}
+  main{padding:32px 22px;}
+  .cover{padding:36px 26px;}
+  .cover-title{font-size:40px;}
+  .cover-meta{grid-template-columns:repeat(2,1fr);}
+  .stage-grid,.scale-strip,.kpi-row{grid-template-columns:repeat(2,1fr);}
+}
+
+/* ============ VOL 02 SPECIFIC ANIMATIONS ============ */
+/* handshake messages appear in sequence */
+@keyframes hs-step{0%,100%{opacity:0;}8%,88%{opacity:1;}}
+.hs g.msg{opacity:0;animation:hs-step 9s linear infinite;}
+.hs g.msg:nth-of-type(1){animation-delay:0s;}
+.hs g.msg:nth-of-type(2){animation-delay:1.1s;}
+.hs g.msg:nth-of-type(3){animation-delay:2.2s;}
+.hs g.msg:nth-of-type(4){animation-delay:3.5s;}
+.hs g.msg:nth-of-type(5){animation-delay:4.6s;}
+.hs g.msg:nth-of-type(6){animation-delay:5.7s;}
+.hs g.msg:nth-of-type(7){animation-delay:7.0s;}
+/* load balancer fan-out: three packets to three servers */
+@keyframes lb1{0%{transform:translate(0,0);opacity:0;}6%{opacity:1;}30%{transform:translate(190px,0);}34%{transform:translate(190px,0);}62%{transform:translate(400px,-72px);}90%{opacity:1;}100%{transform:translate(400px,-72px);opacity:0;}}
+@keyframes lb2{0%{transform:translate(0,0);opacity:0;}6%{opacity:1;}30%{transform:translate(190px,0);}34%{transform:translate(190px,0);}62%{transform:translate(400px,0);}90%{opacity:1;}100%{transform:translate(400px,0);opacity:0;}}
+@keyframes lb3{0%{transform:translate(0,0);opacity:0;}6%{opacity:1;}30%{transform:translate(190px,0);}34%{transform:translate(190px,0);}62%{transform:translate(400px,72px);}90%{opacity:1;}100%{transform:translate(400px,72px);opacity:0;}}
+.lb-p1{animation:lb1 6s linear infinite;}
+.lb-p2{animation:lb2 6s linear infinite;animation-delay:2s;}
+.lb-p3{animation:lb3 6s linear infinite;animation-delay:4s;}
+
+/* ============ TECHNICAL FAMILY RE-SKIN (Fraunces · IBM Plex Sans · JetBrains Mono) ============ */
+:root{
+  --display:'Fraunces','Times New Roman',serif;
+  --body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;
+  --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+}
+body{font-family:var(--body);}
+.cover-volnum,.cover-title,h2,h3,.scenario h3,.worked h3,.kpi .k-num,.stage .s-num,.glossary dt{font-family:var(--display);}
+.cover-title{font-weight:400;letter-spacing:-0.005em;}
+.cover-volnum{font-weight:400;}
+h2,h3{font-weight:500;}
+.cover-subtitle{font-family:var(--display);font-style:italic;font-weight:400;}
+.lead{font-family:var(--display);font-style:italic;color:var(--slate);}
+.cover-series,.cover-vol-badge,.cover-meta .k,.cover-foot,.sec-eyebrow,h4,
+.callout .c-label,.anim-frame .a-title,.anim-badge,nav.toc .toc-title,
+nav.toc a .n,.scenario .sc-tag,.worked .w-label,.xref,.ref-block .r-src,
+.ref-block .r-url,th,thead th,td .mono,.math{font-family:var(--mono);}
+</style>
+</head>
+<body>
+
+<!-- ==================== COVER ==================== -->
+<div class="cover">
+  <div class="cover-top">
+    <div class="cover-series">Self-Learning Primer Series &middot; System Design</div>
+    <div class="cover-vol-badge">Volume 02 &middot; of 14</div>
+  </div>
+  <div class="cover-mid">
+    <div class="cover-volnum">02</div>
+    <div class="cover-title">Networking &amp; Communication</div>
+    <div class="cover-subtitle">How components talk &mdash; protocols, APIs, load balancing, and the edge</div>
+    <p class="cover-lead">Every property Volume 01 taught you to demand &mdash; latency, availability, throughput &mdash; is won or lost in how components communicate. This volume follows a request from a URL to a running service: DNS, TCP and TLS, HTTP's three generations, REST and gRPC contracts, synchronous versus event-driven integration, load balancers, gateways, and CDNs. By the end, every millisecond of the latency ladder has an address.</p>
+    <div class="cover-throughline">Every design is a trade-off made explicit &mdash; scale nothing you can't observe, fail nothing you can't recover, and automate nothing you can't govern.</div>
+  </div>
+  <div>
+    <div class="cover-meta">
+      <div><div class="k">Volume</div><div class="v">02 of 14</div></div>
+      <div><div class="k">Domain</div><div class="v">System Design</div></div>
+      <div><div class="k">Audience</div><div class="v">Consultants &amp; Architects</div></div>
+      <div><div class="k">Version</div><div class="v">1.0 &middot; Jul 2026</div></div>
+      <div><div class="k">Reading Time</div><div class="v">~60 minutes</div></div>
+    </div>
+    <div class="cover-foot">
+      <span>Self-Learning Primer Series</span>
+      <span>Scroll to begin &darr;</span>
+    </div>
+  </div>
+</div>
+
+<div class="grid">
+<!-- ==================== NAV ==================== -->
+<nav class="toc">
+  <div class="toc-title">Contents</div>
+  <a href="#s01"><span class="n">01</span>The Network Is the System</a>
+  <a href="#s02"><span class="n">02</span>Journey of a Request</a>
+  <a href="#s03"><span class="n">03</span>HTTP's Three Generations</a>
+  <a href="#s04"><span class="n">04</span>REST API Design</a>
+  <a href="#s05"><span class="n">05</span>gRPC &amp; Binary Protocols</a>
+  <a href="#s06"><span class="n">06</span>Sync vs Async Integration</a>
+  <a href="#s07"><span class="n">07</span>Contracts &amp; Versioning</a>
+  <a href="#s08"><span class="n">08</span>Load Balancing</a>
+  <a href="#s09"><span class="n">09</span>API Gateways &amp; the Edge</a>
+  <a href="#s10"><span class="n">10</span>CDNs &amp; Serving from the Edge</a>
+  <a href="#s11"><span class="n">11</span>Timeouts, Retries &amp; Budgets</a>
+  <a href="#s12"><span class="n">12</span>Worked Example A &middot; Payments API</a>
+  <a href="#s13"><span class="n">13</span>Worked Example B &middot; Screening Service</a>
+  <a href="#s14"><span class="n">14</span>Worked Example C &middot; Latency Budget</a>
+  <a href="#s15"><span class="n">15</span>The Consultant's Lens</a>
+  <a href="#s16"><span class="n">16</span>Glossary</a>
+  <a href="#s17"><span class="n">17</span>References &amp; Reading Order</a>
+</nav>
+
+<main>
+
+<!-- ============ 01 ============ -->
+<section id="s01">
+  <div class="sec-eyebrow">Section 01</div>
+  <h2>The Network Is the System</h2>
+  <p class="lead">A distributed system is defined by the fact that its components communicate over a network &mdash; a medium that is slow relative to memory, unreliable by design, and governed by physics. Communication choices therefore set the floor on latency, the ceiling on throughput, and most of the failure modes you will ever debug.</p>
+  <p>Three framing facts from Volume 01's latency ladder anchor everything here:</p>
+  <ul>
+    <li><strong>One network round trip inside a data centre (~0.5ms) costs as much as ~5,000 memory references.</strong> Every unnecessary hop, every chatty call pattern, pays this toll.</li>
+    <li><strong>Geography is non-negotiable.</strong> Cross-Atlantic is ~70&ndash;90ms round trip. No protocol upgrade removes it; only moving the conversation (caching, edge serving, regional deployment) does.</li>
+    <li><strong>Connection setup is itself round trips.</strong> Before the first byte of your API response, DNS, TCP, and TLS may each spend one or more round trips. Protocol evolution (Section 03) is largely the history of eliminating them.</li>
+  </ul>
+  <div class="callout key">
+    <div class="c-label">Why this matters in financial services</div>
+    Payment authorization budgets are typically 100&ndash;500ms end-to-end &mdash; and that budget is spent across scheme hops, issuer calls, fraud scoring, and sanctions screening, each a network conversation. A consultant who can decompose a latency budget hop-by-hop (Section 14) can tell a client precisely why their "slow API" is actually a chatty integration &mdash; before anyone buys new hardware.
+  </div>
+</section>
+
+<!-- ============ 02 ============ -->
+<section id="s02">
+  <div class="sec-eyebrow">Section 02</div>
+  <h2>Journey of a Request <span class="anim-badge">Animated</span></h2>
+  <p class="lead">Type a URL, call an API &mdash; before any business logic runs, a fixed sequence of conversations happens. Knowing the sequence tells you where first-byte latency comes from and what CDNs, connection pooling, and QUIC are actually for.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">Connection Setup: DNS &rarr; TCP &rarr; TLS &rarr; Request</div>
+    <div class="a-sub">The messages appear in wire order. Each arrow is one network traversal &mdash; at 20ms one-way to the server, setup alone costs ~120ms before the first application byte.</div>
+    <svg class="hs" viewBox="0 0 860 330" xmlns="http://www.w3.org/2000/svg" aria-label="Animated sequence diagram of DNS, TCP and TLS handshakes">
+      <line x1="180" y1="40" x2="180" y2="310" stroke="#6D6E71" stroke-width="2"/>
+      <line x1="680" y1="40" x2="680" y2="310" stroke="#6D6E71" stroke-width="2"/>
+      <rect x="120" y="12" width="120" height="28" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1.5"/>
+      <text x="180" y="31" font-family="Arial" font-size="12" font-weight="bold" fill="#404040" text-anchor="middle">CLIENT</text>
+      <rect x="600" y="12" width="160" height="28" fill="#404040"/>
+      <text x="680" y="31" font-family="Arial" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">SERVER / RESOLVER</text>
+      <g class="msg">
+        <line x1="185" y1="65" x2="672" y2="65" stroke="#007CC3" stroke-width="2"/>
+        <polygon points="672,60 682,65 672,70" fill="#007CC3"/>
+        <text x="430" y="58" font-family="Arial" font-size="11" fill="#404040" text-anchor="middle">DNS query: api.bank.com &rarr; IP address</text>
+      </g>
+      <g class="msg">
+        <line x1="675" y1="95" x2="188" y2="95" stroke="#3699DA" stroke-width="2"/>
+        <polygon points="188,90 178,95 188,100" fill="#3699DA"/>
+        <text x="430" y="88" font-family="Arial" font-size="11" fill="#6D6E71" text-anchor="middle">DNS response (cached at resolver / TTL applies)</text>
+      </g>
+      <g class="msg">
+        <line x1="185" y1="135" x2="672" y2="135" stroke="#007CC3" stroke-width="2"/>
+        <polygon points="672,130 682,135 672,140" fill="#007CC3"/>
+        <text x="430" y="128" font-family="Arial" font-size="11" fill="#404040" text-anchor="middle">TCP SYN &mdash; "can we talk?"</text>
+      </g>
+      <g class="msg">
+        <line x1="675" y1="165" x2="188" y2="165" stroke="#3699DA" stroke-width="2"/>
+        <polygon points="188,160 178,165 188,170" fill="#3699DA"/>
+        <text x="430" y="158" font-family="Arial" font-size="11" fill="#6D6E71" text-anchor="middle">SYN-ACK &nbsp;&larr;&nbsp; then client ACK &mdash; connection open (1 RTT)</text>
+      </g>
+      <g class="msg">
+        <line x1="185" y1="205" x2="672" y2="205" stroke="#007CC3" stroke-width="2"/>
+        <polygon points="672,200 682,205 672,210" fill="#007CC3"/>
+        <text x="430" y="198" font-family="Arial" font-size="11" fill="#404040" text-anchor="middle">TLS ClientHello &mdash; ciphers, SNI, key share</text>
+      </g>
+      <g class="msg">
+        <line x1="675" y1="235" x2="188" y2="235" stroke="#3699DA" stroke-width="2"/>
+        <polygon points="188,230 178,235 188,240" fill="#3699DA"/>
+        <text x="430" y="228" font-family="Arial" font-size="11" fill="#6D6E71" text-anchor="middle">ServerHello + certificate + keys &mdash; secure channel up (1 RTT in TLS 1.3)</text>
+      </g>
+      <g class="msg">
+        <line x1="185" y1="280" x2="672" y2="280" stroke="#007CC3" stroke-width="3"/>
+        <polygon points="672,274 684,280 672,286" fill="#007CC3"/>
+        <text x="430" y="272" font-family="Arial" font-size="11" font-weight="bold" fill="#007CC3" text-anchor="middle">HTTP request &mdash; finally, the application speaks</text>
+      </g>
+    </svg>
+    <div class="a-caption">TLS 1.3 cut the security handshake to 1 round trip (from 2 in TLS 1.2); QUIC/HTTP-3 merges transport and security setup into a single round trip &mdash; and zero for resumed connections. This is why connection reuse (keep-alive, pooling) is the cheapest optimization in networking.</div>
+  </div>
+
+  <h3>Where the time goes, and who removes it</h3>
+  <table>
+    <tr><th>Step</th><th>Cost</th><th>Mitigation</th></tr>
+    <tr><td>DNS resolution</td><td>0&ndash;100ms (cold) / ~0 (cached)</td><td>Resolver &amp; client caching, low-churn records, DNS-based routing kept simple</td></tr>
+    <tr><td>TCP handshake</td><td>1 RTT</td><td>Connection pooling, keep-alive; QUIC removes it entirely</td></tr>
+    <tr><td>TLS handshake</td><td>1 RTT (1.3) / 2 RTT (1.2)</td><td>TLS 1.3 everywhere; session resumption; QUIC 0-RTT for repeat visitors</td></tr>
+    <tr><td>First data byte</td><td>&ge;1 RTT + server time</td><td>Move the server closer &mdash; CDN and edge (Section 10)</td></tr>
+  </table>
+  <div class="callout">
+    <div class="c-label">The one-sentence model</div>
+    First-request latency = (setup round trips &times; distance) + server time. Protocols reduce the multiplier; edges reduce the distance; pooling amortizes the setup. Every "make the API faster" conversation decomposes into those three levers.
+  </div>
+</section>
+
+<!-- ============ 03 ============ -->
+<section id="s03">
+  <div class="sec-eyebrow">Section 03</div>
+  <h2>HTTP's Three Generations</h2>
+  <p class="lead">HTTP is the default application protocol of system design. Its three living versions are three answers to the same question: how do we move many requests over a slow, lossy network without waiting in line?</p>
+  <table>
+    <tr><th></th><th>HTTP/1.1 (1997)</th><th>HTTP/2 (2015)</th><th>HTTP/3 &middot; QUIC (2022)</th></tr>
+    <tr><td><strong>Transport</strong></td><td>TCP</td><td>TCP</td><td>QUIC over UDP</td></tr>
+    <tr><td><strong>Requests per connection</strong></td><td>One at a time (pipelining unusable in practice)</td><td>Many, multiplexed as streams</td><td>Many, multiplexed as independent streams</td></tr>
+    <tr><td><strong>Head-of-line blocking</strong></td><td>At the HTTP layer &mdash; slow response blocks the queue</td><td>Solved at HTTP layer; remains at TCP layer (one lost packet stalls all streams)</td><td>Solved at both layers &mdash; loss stalls only its own stream</td></tr>
+    <tr><td><strong>Setup cost</strong></td><td>TCP + TLS separately</td><td>TCP + TLS separately</td><td>Combined: 1 RTT, 0-RTT on resumption</td></tr>
+    <tr><td><strong>Headers</strong></td><td>Plain text, repeated</td><td>Compressed (HPACK), binary framing</td><td>Compressed (QPACK), binary framing</td></tr>
+    <tr><td><strong>Where you meet it</strong></td><td>Legacy systems, simple internal services</td><td>Default for APIs &amp; browsers; the transport under gRPC</td><td>CDNs, mobile-heavy consumer traffic, lossy networks</td></tr>
+  </table>
+  <ul>
+    <li><strong>Practical default (2026):</strong> HTTP/2 for service-to-service APIs (it is what gRPC runs on), HTTP/3 at the public edge where mobile and long-distance clients benefit most &mdash; most CDNs negotiate it automatically.</li>
+    <li><strong>The pattern to notice:</strong> each generation attacks waiting &mdash; fewer connections, fewer round trips, less blocking. Protocol history is latency history.</li>
+  </ul>
+</section>
+
+<!-- ============ 04 ============ -->
+<section id="s04">
+  <div class="sec-eyebrow">Section 04</div>
+  <h2>REST API Design</h2>
+  <p class="lead">REST is less a protocol than a discipline: model your domain as resources, manipulate them with HTTP's uniform verbs, and let the protocol's semantics (status codes, caching, statelessness) do the heavy lifting. Done well, an API is self-explanatory; done badly, it is a remote procedure call wearing a costume.</p>
+  <h3>The resource discipline</h3>
+  <table class="neutral">
+    <tr><th>Rule</th><th>Do</th><th>Don't</th></tr>
+    <tr><td>Nouns, not verbs, in paths</td><td class="mono">POST /payments</td><td class="mono">POST /createPayment</td></tr>
+    <tr><td>Verbs come from HTTP</td><td class="mono">GET / POST / PUT / PATCH / DELETE</td><td>Everything as POST</td></tr>
+    <tr><td>Hierarchy mirrors ownership</td><td class="mono">GET /customers/{id}/accounts</td><td>Deep nesting past 2 levels</td></tr>
+    <tr><td>Status codes carry meaning</td><td class="mono">201 created &middot; 409 conflict &middot; 422 invalid</td><td class="mono">200 with {"error": true}</td></tr>
+    <tr><td>State lives in the resource</td><td class="mono">payment.status = "screening_hold"</td><td>Server-side session state per client</td></tr>
+  </table>
+  <h3>The four design decisions that matter more than naming</h3>
+  <ul>
+    <li><strong>Idempotency keys on every mutating call.</strong> A client that times out <em>will</em> retry. <span style="font-family:var(--mono);">POST /payments</span> with an <span style="font-family:var(--mono);">Idempotency-Key</span> header lets the server detect the duplicate and return the original result &mdash; the difference between a retry and a double payment.</li>
+    <li><strong>Pagination from day one.</strong> Cursor-based (<span style="font-family:var(--mono);">?after=eyJ0eDo...</span>) over offset-based for anything that grows &mdash; offsets break under concurrent inserts and get slower with depth.</li>
+    <li><strong>Filtering and field selection deliberately.</strong> Every query parameter is a promise you must keep at scale. Expose the filters investigators actually need, not a generic query language by accident.</li>
+    <li><strong>Errors as a contract.</strong> A standard error envelope (code, message, correlation ID, retryable flag) turns 3am debugging across firm boundaries from archaeology into lookup.</li>
+  </ul>
+  <div class="callout warn">
+    <div class="c-label">Anti-pattern</div>
+    <strong>The chatty API.</strong> A screen that renders one customer should not need 14 sequential GETs &mdash; each is a round trip from Section 01's toll booth. Aggregate on the server (a composite resource, or a backend-for-frontend at the gateway) rather than making every client an orchestration engine. When clients genuinely need shaped, varied queries, GraphQL is the considered alternative &mdash; at the price of server complexity, caching difficulty, and query cost-control.
+  </div>
+</section>
+
+<!-- ============ 05 ============ -->
+<section id="s05">
+  <div class="sec-eyebrow">Section 05</div>
+  <h2>gRPC &amp; Binary Protocols</h2>
+  <p class="lead">Inside the perimeter, where you control both ends of the wire, JSON-over-REST's human-friendliness becomes overhead. gRPC &mdash; Protocol Buffers over HTTP/2 &mdash; is the de facto standard for high-volume service-to-service calls.</p>
+  <table>
+    <tr><th>Dimension</th><th>REST + JSON</th><th>gRPC + Protobuf</th></tr>
+    <tr><td>Contract</td><td>OpenAPI spec (often written after the fact)</td><td><span class="mono">.proto</span> file &mdash; the contract <em>generates</em> client and server code</td></tr>
+    <tr><td>Encoding</td><td>Text; verbose; flexible</td><td>Binary; ~3&ndash;10&times; smaller; strictly typed</td></tr>
+    <tr><td>Performance</td><td>Good; parsing cost visible at high QPS</td><td>Excellent; multiplexed streams, low serialization cost</td></tr>
+    <tr><td>Streaming</td><td>Bolted on (SSE, WebSocket)</td><td>Native: client-, server-, and bidirectional streaming</td></tr>
+    <tr><td>Browser / partner reach</td><td>Universal</td><td>Poor directly &mdash; needs a gateway/transcoding layer</td></tr>
+    <tr><td>Debuggability</td><td><span class="mono">curl</span> and eyeballs</td><td>Tooling required (grpcurl, reflection)</td></tr>
+  </table>
+  <p><strong>The placement rule:</strong> REST at the edges (partners, browsers, mobile, anything you don't control), gRPC in the interior (service mesh, high-QPS internal calls, streaming pipelines). A fraud-scoring service called on every transaction at 600/s is a gRPC job; the corporate client's payment initiation API is REST. Most real estates run both, with the API gateway translating at the boundary.</p>
+</section>
+
+<!-- ============ 06 ============ -->
+<section id="s06">
+  <div class="sec-eyebrow">Section 06</div>
+  <h2>Sync vs Async Integration</h2>
+  <p class="lead">The deepest communication decision is not protocol but <em>coupling in time</em>: does the caller wait? Synchronous calls are simple and immediate; asynchronous integration trades immediacy for resilience and independent scaling. Choosing per-interaction &mdash; not per-fashion &mdash; is the mark of a considered design.</p>
+  <table class="neutral">
+    <tr><th></th><th>Synchronous (request/response)</th><th>Asynchronous (events, queues)</th></tr>
+    <tr><td><strong>Caller experience</strong></td><td>Waits for the answer; gets it or an error, now</td><td>Fire and continue; answer arrives later or elsewhere</td></tr>
+    <tr><td><strong>Failure coupling</strong></td><td>Callee down &rArr; caller degraded, immediately</td><td>Callee down &rArr; work queues; caller unaffected (until the queue isn't)</td></tr>
+    <tr><td><strong>Load coupling</strong></td><td>Spikes propagate downstream instantly</td><td>Queue absorbs bursts; consumer drains at its own pace</td></tr>
+    <tr><td><strong>Reasoning cost</strong></td><td>Low &mdash; the call stack tells the story</td><td>Higher &mdash; eventual outcomes, ordering, duplicate delivery</td></tr>
+    <tr><td><strong>Natural fit</strong></td><td>Decisions the user is waiting on: authorize, screen, quote</td><td>Everything after the decision: notify, index, reconcile, monitor, retrain</td></tr>
+  </table>
+  <p>The recurring FS shape: <strong>decide synchronously, propagate asynchronously.</strong> A payment is authorized in a blocking call chain with a strict budget; the confirmed event then fans out asynchronously to statements, monitoring <span class="xref">Vol 05</span>, analytics, and notification services. Webhooks are the partner-facing flavour of async &mdash; with signing, retries, and idempotent consumers as non-negotiable hygiene.</p>
+  <div class="callout key">
+    <div class="c-label">Forward reference</div>
+    Asynchronous integration done seriously requires a message backbone &mdash; queues vs logs, delivery guarantees, ordering, backpressure. That is <span class="xref">Vol 05 &middot; Messaging &amp; Streaming</span> in its entirety. This section only establishes <em>when</em> to reach for it.
+  </div>
+</section>
+
+<!-- ============ 07 ============ -->
+<section id="s07">
+  <div class="sec-eyebrow">Section 07</div>
+  <h2>Contracts &amp; Versioning</h2>
+  <p class="lead">An API is a promise made to people you cannot coordinate with. Versioning strategy is how you keep improving the system without breaking the promise &mdash; and it is cheaper decided before the first consumer than after the hundredth.</p>
+  <ul>
+    <li><strong>The golden rule: additive changes only.</strong> New optional fields, new endpoints, new enum values (with tolerant readers) are safe. Renaming, removing, retyping, or changing semantics of an existing field is a breaking change &mdash; no exceptions, including "nobody uses that field" (someone does).</li>
+    <li><strong>Version when you must, in the URL or media type</strong> (<span style="font-family:var(--mono);">/v2/payments</span>). Running two majors is an operational cost with a sunset date, communicated and enforced &mdash; not a permanent museum.</li>
+    <li><strong>Consumer-driven contract tests</strong> (each consumer's expectations run against the provider in CI) catch breaking changes before deployment rather than in a partner's production incident.</li>
+    <li><strong>Deprecation is a process, not a header:</strong> announce, dual-run, measure remaining traffic, chase the stragglers, then remove. In regulated integrations, contract change control may itself be an audited process.</li>
+  </ul>
+</section>
+
+<!-- ============ 08 ============ -->
+<section id="s08">
+  <div class="sec-eyebrow">Section 08</div>
+  <h2>Load Balancing <span class="anim-badge">Animated</span></h2>
+  <p class="lead">A load balancer turns N servers into one address &mdash; the enabling trick of the entire horizontal-scaling story (Vol 01, stage 3). It spreads traffic, detects sick instances, and removes them from rotation before users notice.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">Fan-Out Through a Load Balancer</div>
+    <div class="a-sub">Successive requests (staggered dots) arrive at one virtual address and are distributed across healthy instances.</div>
+    <svg viewBox="0 0 860 240" xmlns="http://www.w3.org/2000/svg" aria-label="Animated load balancer distributing packets across three servers">
+      <line x1="150" y1="120" x2="330" y2="120" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="410" y1="110" x2="540" y2="52" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="410" y1="120" x2="540" y2="120" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="410" y1="130" x2="540" y2="188" stroke="#D6DCEA" stroke-width="2"/>
+      <g>
+        <rect x="60" y="90" width="90" height="60" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1.5"/>
+        <text x="105" y="116" font-family="Arial" font-size="12" font-weight="bold" fill="#404040" text-anchor="middle">CLIENTS</text>
+        <text x="105" y="132" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">one address</text>
+      </g>
+      <g class="node-live">
+        <rect x="330" y="85" width="80" height="70" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/>
+        <text x="370" y="112" font-family="Arial" font-size="12" font-weight="bold" fill="#404040" text-anchor="middle">LB</text>
+        <text x="370" y="128" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">health checks</text>
+        <text x="370" y="140" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">algorithm</text>
+      </g>
+      <g>
+        <rect x="540" y="26" width="110" height="48" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/>
+        <text x="595" y="46" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">APP-1</text>
+        <text x="595" y="62" font-family="Arial" font-size="9" fill="#27AE60" text-anchor="middle">&#10003; healthy</text>
+        <rect x="540" y="96" width="110" height="48" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/>
+        <text x="595" y="116" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">APP-2</text>
+        <text x="595" y="132" font-family="Arial" font-size="9" fill="#27AE60" text-anchor="middle">&#10003; healthy</text>
+        <rect x="540" y="166" width="110" height="48" fill="#F0F0F1" stroke="#A7A9AC" stroke-width="1.5" stroke-dasharray="5 3"/>
+        <text x="595" y="186" font-family="Arial" font-size="11" font-weight="bold" fill="#A7A9AC" text-anchor="middle">APP-3</text>
+        <text x="595" y="202" font-family="Arial" font-size="9" fill="#C0392B" text-anchor="middle">&#10007; failing &mdash; drained</text>
+      </g>
+      <g class="lb-p1"><circle cx="140" cy="120" r="6" fill="#007CC3"/></g>
+      <g class="lb-p2"><circle cx="140" cy="120" r="6" fill="#3699DA"/></g>
+      <g class="lb-p3"><circle cx="140" cy="120" r="6" fill="#007CC3" opacity="0.55"/></g>
+      <text x="700" y="120" font-family="Arial" font-size="10" fill="#6D6E71">Traffic redistributes to</text>
+      <text x="700" y="134" font-family="Arial" font-size="10" fill="#6D6E71">healthy instances only</text>
+    </svg>
+    <div class="a-caption">The third packet's route toward the drained instance is redirected in real deployments &mdash; health checking is what converts "a server died" from an outage into a non-event. Semantic red/green used here strictly for health state.</div>
+  </div>
+
+  <h3>Layer 4 vs Layer 7</h3>
+  <table>
+    <tr><th></th><th>L4 (transport)</th><th>L7 (application)</th></tr>
+    <tr><td>Sees</td><td>IPs, ports, packets</td><td>HTTP: paths, headers, cookies, gRPC methods</td></tr>
+    <tr><td>Can do</td><td>Very fast pass-through, millions of conns</td><td>Path routing, TLS termination, retries, canary splits, auth</td></tr>
+    <tr><td>Costs</td><td>Minimal latency, minimal insight</td><td>More CPU, more capability, more config to govern</td></tr>
+    <tr><td>Typical role</td><td>Front door at massive scale; TCP/UDP services</td><td>Everything HTTP behind it &mdash; the workhorse</td></tr>
+  </table>
+  <h3>Algorithms &mdash; and when each earns its keep</h3>
+  <table class="neutral">
+    <tr><th>Algorithm</th><th>Mechanism</th><th>Right when&hellip;</th></tr>
+    <tr><td>Round robin</td><td>Next server, in order</td><td>Instances and requests are uniform &mdash; the sane default</td></tr>
+    <tr><td>Least connections</td><td>Server with fewest active conns</td><td>Request durations vary widely (mixed cheap/expensive calls)</td></tr>
+    <tr><td>Weighted</td><td>Proportional to declared capacity</td><td>Heterogeneous instance sizes; gradual canary rollouts</td></tr>
+    <tr><td>Consistent hashing</td><td>Same key &rarr; same server, stable under churn</td><td>Per-key locality matters: caches, session affinity, per-entity state <span class="xref">Vol 04</span></td></tr>
+  </table>
+  <p>Two operational truths outrank algorithm choice: <strong>health checks must probe real readiness</strong> (a 200 from <span style="font-family:var(--mono);">/health</span> that skips the database check is a lie that routes traffic into a black hole), and <strong>the LB is itself a component</strong> &mdash; it needs redundancy (pairs, anycast, DNS failover) or it is simply your new single point of failure.</p>
+</section>
+
+<!-- ============ 09 ============ -->
+<section id="s09">
+  <div class="sec-eyebrow">Section 09</div>
+  <h2>API Gateways &amp; the Edge</h2>
+  <p class="lead">As APIs multiply, the cross-cutting concerns &mdash; authentication, rate limiting, logging, transformation &mdash; must live somewhere. The gateway is that somewhere: a policy-enforcing L7 front door, so that thirty services don't implement security thirty ways.</p>
+  <h3>What belongs in the gateway</h3>
+  <ul>
+    <li><strong>Authentication &amp; coarse authorization</strong> &mdash; validate tokens (OAuth2/OIDC, mTLS for partners) once, at the boundary; pass verified identity inward. Fine-grained authorization stays in services, near the data it protects <span class="xref">Vol 10</span>.</li>
+    <li><strong>Rate limiting &amp; quotas</strong> &mdash; per client, per endpoint; protects the estate from bugs and abuse alike, and turns capacity into an enforceable contract.</li>
+    <li><strong>Observability bootstrap</strong> &mdash; correlation IDs minted here follow the request everywhere <span class="xref">Vol 09</span>.</li>
+    <li><strong>Protocol &amp; shape translation</strong> &mdash; REST outside to gRPC inside; response aggregation (backend-for-frontend) for chatty clients.</li>
+  </ul>
+  <div class="callout warn">
+    <div class="c-label">Anti-pattern</div>
+    <strong>The gateway that grew a brain.</strong> When business logic &mdash; enrichment, orchestration, "small" transformations &mdash; accretes in gateway config, you have rebuilt the enterprise service bus and re-created its central bottleneck, complete with a change-approval queue. Policy at the edge; logic in services. The line is easy to state and requires governance to hold.
+  </div>
+</section>
+
+<!-- ============ 10 ============ -->
+<section id="s10">
+  <div class="sec-eyebrow">Section 10</div>
+  <h2>CDNs &amp; Serving from the Edge</h2>
+  <p class="lead">The latency ladder's cruelest rungs are geographic. A content delivery network attacks them the only way physics allows: by answering from a point of presence near the user, so the long haul happens rarely (on cache miss) instead of always.</p>
+  <table class="neutral">
+    <tr><th>What CDNs serve</th><th>How</th><th>Notes</th></tr>
+    <tr><td>Static assets</td><td>Cached at PoPs, long TTLs, versioned URLs</td><td>The classic case &mdash; scripts, images, documents</td></tr>
+    <tr><td>Dynamic API acceleration</td><td>TLS terminates at the PoP; optimized private backbone to origin</td><td>Saves setup RTTs even when nothing is cacheable</td></tr>
+    <tr><td>Edge logic</td><td>Small functions at the PoP: auth checks, redirects, A/B, headers</td><td>Keep it thin &mdash; the gateway anti-pattern applies here too</td></tr>
+    <tr><td>Protection</td><td>DDoS absorption, WAF, bot management at the perimeter</td><td>Often the primary business case in FS</td></tr>
+  </table>
+  <p>Cache invalidation, TTL strategy, and the cache-control vocabulary are treated properly in <span class="xref">Vol 04</span> &mdash; the CDN is, architecturally, a cache you rent by geography. For internal-only estates (much of banking), the same principles reappear as regional deployment: put the compute where the users and the data residency rules are.</p>
+</section>
+
+<!-- ============ 11 ============ -->
+<section id="s11">
+  <div class="sec-eyebrow">Section 11</div>
+  <h2>Timeouts, Retries &amp; Budgets</h2>
+  <p class="lead">Networks fail in the worst possible way: slowly and ambiguously. A call that never returns consumes a thread forever; a hasty retry doubles load exactly when the callee is drowning. Every network call in a serious system therefore carries three disciplines.</p>
+  <ul>
+    <li><strong>Timeouts &mdash; always, and deliberately.</strong> No call without a deadline. Set from the caller's budget, not the callee's average: if the end-to-end promise is 500ms and screening is one of three serial hops, screening's timeout cannot be 2 seconds. Deadlines should <em>propagate</em> &mdash; each hop passes remaining budget downstream.</li>
+    <li><strong>Retries &mdash; bounded, jittered, and idempotent-only.</strong> Retry only what is safe to repeat (hence Section 04's idempotency keys), few times, with exponential backoff plus jitter so a thousand clients don't synchronize into waves. Never retry on a timeout whose operation may have succeeded &mdash; unless idempotency makes the question moot.</li>
+    <li><strong>Ambiguity handling &mdash; the timeout is not a "no".</strong> A timed-out payment call has three possible truths: never arrived, failed, or succeeded-unconfirmed. Protocol design must include the reconciliation path (status query, idempotent re-submission) &mdash; this is where API design and Vol 08's resilience patterns meet.</li>
+  </ul>
+  <div class="callout key">
+    <div class="c-label">Forward reference</div>
+    Circuit breakers, bulkheads, load shedding, and the full failure-containment toolkit build on these primitives in <span class="xref">Vol 08 &middot; Reliability &amp; Resilience</span>. Get timeouts and retries right first &mdash; most production incidents trace to one of the two.
+  </div>
+</section>
+
+<!-- ============ 12 ============ -->
+<section id="s12">
+  <div class="sec-eyebrow">Section 12</div>
+  <h2>Worked Example A &middot; Designing the Payments API Surface</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; API Design</span>
+    <h3>The brief</h3>
+    <p>Continuing Volume 01's payment initiation API (500ms p99 acknowledgement, 100 QPS sustained): design the actual API surface &mdash; resources, verbs, idempotency, and the async status flow &mdash; for corporate ERP clients.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Resources.</strong> One aggregate: <span style="font-family:var(--mono);">/payment-instructions</span>. Create with <span style="font-family:var(--mono);">POST</span>, read with <span style="font-family:var(--mono);">GET /payment-instructions/{id}</span>, cancel-before-cutoff as a state transition: <span style="font-family:var(--mono);">POST /payment-instructions/{id}/cancellation</span> (a sub-resource, because cancellation itself has status and can fail).</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Idempotency, formalized.</strong> <span style="font-family:var(--mono);">Idempotency-Key</span> header required on POST; server stores key &rarr; result for 48h. ERP retry storms (they happen every month-end) now cost nothing. Duplicate key with different payload &rarr; <span style="font-family:var(--mono);">422</span> &mdash; catching a real client bug loudly.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Sync/async seam.</strong> POST returns <span style="font-family:var(--mono);">201</span> in &lt;500ms with status <span style="font-family:var(--mono);">accepted</span> &mdash; acceptance, not settlement. Progress flows via signed webhooks (<span style="font-family:var(--mono);">instruction.screening_hold</span>, <span style="font-family:var(--mono);">instruction.submitted</span>, <span style="font-family:var(--mono);">instruction.settled</span>) with GET polling as the fallback for clients that can't receive callbacks. The Vol 01 accept-then-screen decision is now visible as an explicit <span style="font-family:var(--mono);">screening_hold</span> state &mdash; honest API design.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Errors and versioning.</strong> Error envelope: <span style="font-family:var(--mono);">{code, message, correlation_id, retryable}</span>. Surface versioned at <span style="font-family:var(--mono);">/v1/</span>; contract published as OpenAPI; consumer-driven contract tests offered to the three largest ERP integrators &mdash; who become the de facto guardians against accidental breakage.</div></div>
+    <div class="w-step"><div class="n">5</div><div class="t"><strong>Protect the promise.</strong> Gateway enforces per-client rate limits (sustained 20 QPS, burst 50) so one runaway ERP cannot consume the estate; timeouts inside the call chain sum to 420ms leaving headroom under the 500ms p99.</div></div>
+  </div>
+</section>
+
+<!-- ============ 13 ============ -->
+<section id="s13">
+  <div class="sec-eyebrow">Section 13</div>
+  <h2>Worked Example B &middot; Load Balancing a Screening Service</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Traffic Design</span>
+    <h3>The brief</h3>
+    <p>A sanctions screening service runs 6 instances and is called synchronously in the payment path (Vol 01: 300ms budget). Calls are bimodal &mdash; most complete in ~40ms, but ~5% (fuzzy-match heavy names) take 400&ndash;800ms. Users report sporadic slow payments despite low average load. Diagnose and design.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Diagnose with the vocabulary.</strong> Round-robin ignores in-flight work, so instances accumulate uneven queues of slow fuzzy-match calls; fast requests land behind them &mdash; head-of-line blocking at the instance level. Average utilization looks fine; p99 tells the truth. (Vol 01, Section 05: averages hide the tail.)</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>First fix: least-connections.</strong> Routing by fewest active connections naturally steers new requests away from instances stuck on slow matches. One config change; p99 typically drops substantially before any code changes.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Second fix: separate the bimodality.</strong> The deeper design move &mdash; two pools: fast pool for exact/near-exact matches, slow pool (or async escalation with a <span style="font-family:var(--mono);">screening_hold</span>) for heavy fuzzy work. The payment path's 300ms budget is now protected structurally, not statistically. This is the bulkhead pattern arriving early <span class="xref">Vol 08</span>.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Make health checks honest.</strong> Readiness probe now includes watchlist-index load status &mdash; an instance mid-refresh reports unready and receives no traffic, instead of serving 30s of misses. The LB can only be as smart as the truth it is told.</div></div>
+    <div class="w-step"><div class="n">5</div><div class="t"><strong>Retry policy with teeth.</strong> Caller retries once, only on connection errors (not timeouts &mdash; screening is not idempotent-neutral if it emits case events), with 50ms jittered backoff, within the propagated deadline. The retry storm that took down the old estate every list-update day is structurally impossible.</div></div>
+  </div>
+</section>
+
+<!-- ============ 14 ============ -->
+<section id="s14">
+  <div class="sec-eyebrow">Section 14</div>
+  <h2>Worked Example C &middot; A Cross-Border Latency Budget</h2>
+  <div class="scenario adv">
+    <span class="sc-tag">Scenario &middot; Latency Budget</span>
+    <h3>The brief</h3>
+    <p>A bank serves corporate clients in Singapore from a London-hosted payments platform. Clients report ~1.2s to acknowledge an instruction; the sponsor wants "under 400ms" and has been offered a faster API gateway by a vendor. Decompose the budget and advise.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Decompose before optimizing.</strong> Singapore&harr;London RTT &asymp; 170ms. Cold call: DNS (~50) + TCP (170) + TLS 1.2 (340) + request/response (170) + server (~150) &asymp; <em>~880ms before any inefficiency</em> &mdash; and the client's ERP opens fresh connections per batch, so this cost recurs. The gateway vendor's product addresses none of it.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Cheap wins first: eliminate setup.</strong> TLS 1.3 (&minus;170ms), HTTP/2 keep-alive with connection reuse in the client SDK (&minus;220ms on all but the first call), edge PoP terminating TLS in Singapore with a warm backbone to London (setup RTTs now ~5ms local). Steady-state: 170 (one data RTT) + 150 (server) &asymp; <em>~320ms</em>. Target met &mdash; without moving the platform.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Name the floor.</strong> One Singapore&ndash;London round trip (~170ms) is physics. If the target ever drops below that, the conversation changes category: regional deployment &mdash; compute in Singapore, with data residency, and cross-region consistency questions that belong to <span class="xref">Vol 06</span>. State this now so nobody signs a sub-170ms SLA by accident.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>The deliverable.</strong> A one-page budget table: each hop, its cost, its fix, its floor &mdash; and the vendor conversation reframed from "buy a faster gateway" to "here are the three round trips we're deleting for free."</div></div>
+  </div>
+</section>
+
+<!-- ============ 15 ============ -->
+<section id="s15">
+  <div class="sec-eyebrow">Section 15</div>
+  <h2>The Consultant's Lens</h2>
+  <p class="lead">Five questions that surface most communication-layer problems in one meeting, no packet captures required.</p>
+  <table>
+    <tr><th>#</th><th>The question</th><th>What it exposes</th></tr>
+    <tr><td>1</td><td>"Walk me through one request &mdash; every hop, every handshake, from client to answer."</td><td>Whether anyone owns the end-to-end path; hidden round trips and chatty patterns</td></tr>
+    <tr><td>2</td><td>"Which calls are synchronous, and is the user actually waiting on each one?"</td><td>Accidental sync coupling &mdash; the #1 source of cascading slowness</td></tr>
+    <tr><td>3</td><td>"Show me the timeout and retry policy for your three most critical calls."</td><td>Usually: defaults, or none &mdash; the raw material of the next outage</td></tr>
+    <tr><td>4</td><td>"What happens to consumers when you change this API?"</td><td>Versioning discipline, contract tests, or a partner incident waiting to happen</td></tr>
+    <tr><td>5</td><td>"Where does client identity get verified, and how many different ways?"</td><td>Gateway coherence vs. thirty hand-rolled auth implementations</td></tr>
+  </table>
+</section>
+
+<!-- ============ 16 ============ -->
+<section id="s16">
+  <div class="sec-eyebrow">Section 16</div>
+  <h2>Glossary</h2>
+  <dl class="glossary">
+    <dt>Backend-for-frontend (BFF)</dt><dd>A per-client aggregation layer that shapes and combines internal APIs so clients avoid chatty call patterns.</dd>
+    <dt>Consistent hashing</dt><dd>Routing scheme mapping keys to servers such that adding/removing a server remaps only a small fraction of keys; the basis of cache and shard affinity.</dd>
+    <dt>Deadline propagation</dt><dd>Passing the caller's remaining time budget downstream so every hop times out within the end-to-end promise.</dd>
+    <dt>gRPC / Protocol Buffers</dt><dd>Binary RPC framework over HTTP/2 with contract-first code generation and native streaming; the interior-traffic standard.</dd>
+    <dt>Head-of-line blocking</dt><dd>A slow or lost item stalling everything queued behind it &mdash; at the HTTP layer (1.1), the TCP layer (2), or a server's request queue.</dd>
+    <dt>Health check (liveness vs readiness)</dt><dd>Liveness: the process is up. Readiness: it can actually serve (dependencies loaded). Load balancers must route on readiness.</dd>
+    <dt>HTTP/2 / HTTP/3 (QUIC)</dt><dd>Multiplexed successors to HTTP/1.1; HTTP/3 moves to QUIC over UDP, merging transport+TLS setup and removing TCP-level blocking.</dd>
+    <dt>Idempotency key</dt><dd>Client-supplied unique token letting a server detect and de-duplicate retried mutations; mandatory on payment-like operations.</dd>
+    <dt>Jittered exponential backoff</dt><dd>Retry spacing that grows geometrically with added randomness, preventing synchronized retry waves.</dd>
+    <dt>L4 / L7 load balancing</dt><dd>Distribution at the transport layer (fast, blind) vs the application layer (HTTP-aware routing, termination, policy).</dd>
+    <dt>mTLS</dt><dd>Mutual TLS &mdash; both ends present certificates; standard for partner APIs and service-to-service identity.</dd>
+    <dt>Rate limiting</dt><dd>Enforced ceilings on request rates per client/endpoint; converts capacity into a governed contract.</dd>
+    <dt>REST</dt><dd>Resource-oriented API style using HTTP's uniform verbs and status codes; the default at trust boundaries.</dd>
+    <dt>RTT</dt><dd>Round-trip time &mdash; the atomic unit of network latency cost; setup protocols are priced in RTTs.</dd>
+    <dt>TLS 1.3</dt><dd>Current transport security standard; 1-RTT handshake (0-RTT on resumption), down from 2 in TLS 1.2.</dd>
+    <dt>Webhook</dt><dd>Provider-to-consumer HTTP callback delivering events; requires signing, retries, and idempotent consumers.</dd>
+  </dl>
+</section>
+
+<!-- ============ 17 ============ -->
+<section id="s17">
+  <div class="sec-eyebrow">Section 17</div>
+  <h2>References &amp; Reading Order</h2>
+  <p class="lead">Suggested order: 1&ndash;2 for protocol foundations, 3&ndash;5 for API practice, 6&ndash;8 for the edge and traffic management.</p>
+  <div class="ref-block"><span class="r-num">01</span><span class="r-src">Grigorik &middot; O'Reilly</span><div class="r-title">High Performance Browser Networking &mdash; latency, TCP, TLS, HTTP/2 fundamentals</div><div class="r-url">hpbn.co</div></div>
+  <div class="ref-block"><span class="r-num">02</span><span class="r-src">IETF</span><div class="r-title">RFC 9114 (HTTP/3) &amp; RFC 9000 (QUIC) &mdash; the primary sources</div><div class="r-url">rfc-editor.org/rfc/rfc9114</div></div>
+  <div class="ref-block"><span class="r-num">03</span><span class="r-src">Fielding</span><div class="r-title">Architectural Styles and the Design of Network-based Software Architectures (the REST dissertation, Ch. 5)</div><div class="r-url">ics.uci.edu/~fielding/pubs/dissertation/rest_arch_style.htm</div></div>
+  <div class="ref-block"><span class="r-num">04</span><span class="r-src">Stripe Engineering</span><div class="r-title">Designing Robust and Predictable APIs with Idempotency</div><div class="r-url">stripe.com/blog/idempotency</div></div>
+  <div class="ref-block"><span class="r-num">05</span><span class="r-src">gRPC Project</span><div class="r-title">gRPC Documentation &mdash; concepts, streaming, deadlines</div><div class="r-url">grpc.io/docs/what-is-grpc/core-concepts</div></div>
+  <div class="ref-block"><span class="r-num">06</span><span class="r-src">AWS Builders' Library</span><div class="r-title">Timeouts, Retries, and Backoff with Jitter</div><div class="r-url">aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter</div></div>
+  <div class="ref-block"><span class="r-num">07</span><span class="r-src">Google SRE Workbook</span><div class="r-title">Managing Load &mdash; load balancing and load shedding in practice</div><div class="r-url">sre.google/workbook/managing-load</div></div>
+  <div class="ref-block"><span class="r-num">08</span><span class="r-src">Cloudflare Learning</span><div class="r-title">What Is a CDN? / How Does TLS Work? &mdash; concise edge and protocol explainers</div><div class="r-url">cloudflare.com/learning</div></div>
+  <div class="callout" style="margin-top:20px;">
+    <div class="c-label">Next in the series</div>
+    <strong>Volume 03 &middot; Storage &amp; Databases</strong> &mdash; where truth lives: relational vs NoSQL data models, indexing, partitioning and sharding, replication topologies, and choosing a database by its guarantees rather than its marketing.
+  </div>
+</section>
+
+<div style="border-top:1px solid var(--rule);padding-top:18px;margin-top:40px;font-size:11px;color:var(--slate);letter-spacing:2px;text-transform:uppercase;">
+  System Design Series &middot; Vol 02 of 14 &middot; Networking &amp; Communication
+</div>
+
+</main>
+</div>
+<footer style="background:#182534;color:#A7A9AC;padding:26px 40px;font-size:12px;letter-spacing:1px;text-align:center;font-family:var(--mono,'JetBrains Mono',monospace);">Infosys Consulting&nbsp;·&nbsp;System Design Series&nbsp;·&nbsp;Vol. 02 of 14 — Networking &amp; Communication&nbsp;·&nbsp;<a href="index.html" style="color:#3699DA;text-decoration:none;">Series index →</a></footer>
+</body>
+</html>

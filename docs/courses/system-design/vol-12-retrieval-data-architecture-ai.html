@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>System Design Series · Vol 12 · Retrieval & Data Architecture for AI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&family=IBM+Plex+Sans:ital,wght@0,300..700;1,300..700&family=JetBrains+Mono:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --deep-blue:#182534; --blue:#007CC3; --lt-blue:#3699DA; --pavement:#404040;
+  --stone:#A7A9AC; --slate:#6D6E71; --tint-blue:#E6F2FA; --tint-stone:#F0F0F1;
+  --rule:#D6DCEA; --white:#FFFFFF;
+  --sev-high:#C0392B; --sev-med:#E67E22; --sev-low:#27AE60;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:Arial,Helvetica,sans-serif;color:var(--pavement);background:var(--white);font-size:15px;line-height:1.65;}
+
+/* ============ COVER PAGE ============ */
+.cover{min-height:100vh;background:var(--deep-blue);color:var(--white);display:flex;flex-direction:column;justify-content:space-between;padding:56px 72px;page-break-after:always;}
+.cover-top{display:flex;justify-content:space-between;align-items:flex-start;}
+.cover-series{font-size:12px;letter-spacing:4px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;}
+.cover-vol-badge{font-size:12px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;}
+.cover-mid{margin:40px 0;}
+.cover-volnum{font-size:110px;font-weight:bold;color:var(--lt-blue);line-height:1;opacity:.9;}
+.cover-title{font-size:64px;font-weight:bold;line-height:1.08;margin:18px 0 14px;max-width:900px;}
+.cover-subtitle{font-size:22px;color:var(--lt-blue);font-weight:bold;margin-bottom:22px;}
+.cover-lead{font-size:16px;color:#c9d3dc;max-width:760px;line-height:1.7;}
+.cover-throughline{margin-top:26px;padding:16px 22px;border-left:4px solid var(--lt-blue);background:rgba(54,153,218,.08);max-width:760px;font-size:15px;font-style:italic;color:#dbe6ef;}
+.cover-meta{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);margin-top:44px;}
+.cover-meta div{background:var(--deep-blue);padding:16px 18px;}
+.cover-meta .k{font-size:10px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;margin-bottom:6px;}
+.cover-meta .v{font-size:14px;font-weight:bold;color:var(--white);}
+.cover-foot{display:flex;justify-content:space-between;align-items:center;margin-top:40px;font-size:12px;color:var(--stone);letter-spacing:2px;text-transform:uppercase;}
+
+/* ============ LAYOUT GRID ============ */
+.grid{display:grid;grid-template-columns:280px 1fr;min-height:100vh;}
+nav.toc{background:var(--deep-blue);color:var(--white);padding:36px 0;position:sticky;top:0;height:100vh;overflow-y:auto;}
+nav.toc .toc-title{padding:0 26px 14px;font-size:11px;letter-spacing:3px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:12px;}
+nav.toc a{display:block;padding:7px 26px;color:#c9d3dc;text-decoration:none;font-size:12.5px;line-height:1.4;border-left:3px solid transparent;}
+nav.toc a:hover{background:rgba(54,153,218,.14);color:var(--white);border-left-color:var(--lt-blue);}
+nav.toc a .n{color:var(--lt-blue);font-weight:bold;margin-right:8px;}
+main{padding:56px 64px 80px;max-width:1060px;}
+
+/* ============ SECTION STRUCTURE ============ */
+section{margin-bottom:64px;}
+.sec-eyebrow{font-size:11px;letter-spacing:4px;color:var(--blue);text-transform:uppercase;font-weight:bold;margin-bottom:8px;}
+h2{font-size:30px;color:var(--pavement);margin-bottom:14px;line-height:1.2;}
+h3{font-size:19px;color:var(--pavement);margin:26px 0 10px;}
+h4{font-size:15px;color:var(--blue);margin:20px 0 8px;text-transform:uppercase;letter-spacing:1px;}
+p{margin-bottom:13px;max-width:860px;}
+strong{color:var(--pavement);}
+em{color:var(--slate);}
+ul,ol{margin:0 0 14px 24px;max-width:840px;}
+li{margin-bottom:7px;}
+.lead{font-size:17px;color:var(--slate);line-height:1.7;max-width:860px;margin-bottom:20px;}
+
+/* ============ COMPONENTS ============ */
+.callout{border-left:4px solid var(--blue);background:var(--tint-blue);padding:16px 20px;margin:18px 0;max-width:860px;}
+.callout .c-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:6px;}
+.callout.warn{border-left-color:var(--sev-med);background:#FDF3E7;}
+.callout.warn .c-label{color:var(--sev-med);}
+.callout.key{border-left-color:var(--deep-blue);background:var(--tint-stone);}
+.callout.key .c-label{color:var(--deep-blue);}
+
+.xref{display:inline-block;background:var(--tint-blue);color:var(--blue);font-size:11px;font-weight:bold;letter-spacing:1px;padding:2px 10px;border:1px solid var(--lt-blue);border-radius:10px;white-space:nowrap;}
+
+table{border-collapse:collapse;width:100%;max-width:900px;margin:16px 0 22px;font-size:13.5px;}
+th{background:var(--pavement);color:var(--white);text-align:left;padding:10px 14px;font-size:11px;letter-spacing:2px;text-transform:uppercase;}
+td{padding:10px 14px;border:1px solid var(--rule);vertical-align:top;}
+tr:nth-child(even) td{background:var(--tint-blue);}
+table.neutral tr:nth-child(even) td{background:var(--tint-stone);}
+td .mono{font-family:var(--mono);font-size:12.5px;color:var(--deep-blue);font-weight:bold;}
+
+.stage-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0;}
+.stage{background:var(--tint-stone);border-top:4px solid var(--lt-blue);padding:14px;font-size:12.5px;}
+.stage .s-num{font-size:22px;font-weight:bold;color:var(--lt-blue);font-style:italic;}
+.stage .s-title{font-weight:bold;margin:6px 0 6px;color:var(--pavement);font-size:13px;}
+
+.scenario{border:1px solid var(--rule);border-left:6px solid var(--blue);padding:20px 24px;margin:22px 0;max-width:900px;background:var(--white);}
+.scenario.adv{border-left-color:var(--deep-blue);}
+.scenario .sc-tag{display:inline-block;font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);padding:3px 12px;margin-bottom:10px;}
+.scenario.adv .sc-tag{background:var(--deep-blue);}
+.scenario h3{margin-top:4px;}
+
+.worked{background:var(--tint-stone);border:1px solid var(--rule);padding:26px 30px;margin:24px 0;max-width:920px;}
+.worked .w-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);display:inline-block;padding:4px 14px;margin-bottom:14px;}
+.worked .w-step{display:flex;gap:16px;margin-bottom:14px;}
+.worked .w-step .n{flex:0 0 34px;height:34px;border-radius:50%;background:var(--blue);color:var(--white);font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.worked .w-step .t{flex:1;font-size:14px;}
+.math{font-family:var(--mono);background:var(--white);border:1px solid var(--rule);padding:12px 16px;font-size:13px;color:var(--deep-blue);margin:10px 0;display:block;overflow-x:auto;}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0;max-width:920px;}
+.kpi{background:var(--white);border:1px solid var(--rule);border-top:4px solid var(--blue);padding:16px;}
+.kpi .k-num{font-size:30px;font-weight:bold;color:var(--blue);line-height:1.1;}
+.kpi .k-cap{font-size:11.5px;color:var(--slate);margin-top:6px;line-height:1.4;}
+
+.glossary dt{font-weight:bold;color:var(--blue);margin-top:14px;font-size:14.5px;}
+.glossary dd{margin-left:0;font-size:13.5px;color:var(--pavement);max-width:840px;}
+
+.ref-block{border:1px solid var(--rule);padding:14px 18px;margin-bottom:10px;max-width:880px;background:var(--white);}
+.ref-block .r-num{color:var(--blue);font-weight:bold;margin-right:10px;}
+.ref-block .r-src{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--slate);}
+.ref-block .r-title{font-weight:bold;font-size:14px;margin:2px 0;}
+.ref-block .r-url{font-family:var(--mono);font-size:12px;color:var(--lt-blue);word-break:break-all;}
+
+/* ============ ANIMATED DIAGRAMS ============ */
+.anim-frame{border:1px solid var(--rule);background:var(--white);padding:22px 24px 14px;margin:22px 0;max-width:920px;}
+.anim-frame .a-title{font-size:11px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:4px;}
+.anim-frame .a-sub{font-size:12.5px;color:var(--slate);margin-bottom:14px;}
+.anim-frame svg{width:100%;height:auto;display:block;}
+.anim-frame .a-caption{font-size:11.5px;color:var(--slate);margin-top:10px;border-top:1px solid var(--rule);padding-top:8px;}
+.anim-badge{display:inline-block;font-size:9px;letter-spacing:2px;color:var(--white);background:var(--lt-blue);padding:2px 8px;margin-left:8px;vertical-align:middle;border-radius:8px;}
+
+/* packet dot travelling the request path */
+@keyframes pkt-req{
+  0%{transform:translate(0,0);opacity:0;}
+  4%{opacity:1;}
+  22%{transform:translate(170px,0);}
+  38%{transform:translate(340px,0);}
+  40%{transform:translate(340px,0);}
+  58%{transform:translate(510px,0);}
+  60%{transform:translate(510px,0);}
+  78%{transform:translate(680px,0);}
+  96%{opacity:1;}
+  100%{transform:translate(680px,0);opacity:0;}
+}
+@keyframes pkt-resp{
+  0%,50%{transform:translate(680px,42px);opacity:0;}
+  54%{opacity:1;}
+  70%{transform:translate(453px,42px);}
+  85%{transform:translate(227px,42px);}
+  96%{opacity:1;}
+  100%{transform:translate(0,42px);opacity:0;}
+}
+.pkt-req{animation:pkt-req 6s linear infinite;}
+.pkt-resp{animation:pkt-resp 6s linear infinite;}
+@keyframes node-pulse{0%,100%{stroke-width:1.5;}50%{stroke-width:3.5;}}
+.node-live rect{animation:node-pulse 3s ease-in-out infinite;}
+
+/* latency ladder bars grow */
+@keyframes bar-grow{from{width:0;}to{width:var(--bw);}}
+.lat-row{display:flex;align-items:center;gap:14px;margin-bottom:9px;max-width:920px;}
+.lat-row .l-label{flex:0 0 300px;font-size:12.5px;text-align:right;color:var(--pavement);}
+.lat-row .l-track{flex:1;background:var(--tint-stone);height:20px;position:relative;}
+.lat-row .l-bar{height:100%;background:var(--blue);width:var(--bw);animation:bar-grow 1.6s ease-out both;}
+.lat-row.hi .l-bar{background:var(--lt-blue);}
+.lat-row .l-val{flex:0 0 110px;font-family:var(--mono);font-size:12px;color:var(--deep-blue);font-weight:bold;}
+
+/* scaling stages cycle-highlight */
+@keyframes stage-cycle{0%,100%{background:var(--tint-stone);border-top-color:var(--stone);}12%,22%{background:var(--tint-blue);border-top-color:var(--blue);}}
+.scale-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0;}
+.scale-strip .st{background:var(--tint-stone);border-top:4px solid var(--stone);padding:12px;font-size:11.5px;animation:stage-cycle 12s ease-in-out infinite;}
+.scale-strip .st:nth-child(1){animation-delay:0s;}
+.scale-strip .st:nth-child(2){animation-delay:2s;}
+.scale-strip .st:nth-child(3){animation-delay:4s;}
+.scale-strip .st:nth-child(4){animation-delay:6s;}
+.scale-strip .st:nth-child(5){animation-delay:8s;}
+.scale-strip .st:nth-child(6){animation-delay:10s;}
+.scale-strip .st .t{font-weight:bold;font-size:12px;color:var(--pavement);margin-bottom:4px;}
+
+/* dataflow dash animation for pipeline lines */
+@keyframes dashflow{to{stroke-dashoffset:-40;}}
+.flowline{stroke:#3699DA;stroke-width:2.5;stroke-dasharray:7 5;animation:dashflow 1.4s linear infinite;fill:none;}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media print{
+  *{animation:none !important;}
+  nav.toc{display:none;}
+  .grid{display:block;}
+  main{padding:30px;}
+  .cover{page-break-after:always;}
+  section{page-break-inside:avoid;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr;}
+  nav.toc{position:static;height:auto;}
+  main{padding:32px 22px;}
+  .cover{padding:36px 26px;}
+  .cover-title{font-size:40px;}
+  .cover-meta{grid-template-columns:repeat(2,1fr);}
+  .stage-grid,.scale-strip,.kpi-row{grid-template-columns:repeat(2,1fr);}
+}
+
+/* ============ VOL 12 SPECIFIC ANIMATIONS ============ */
+/* RAG flow: query dot through retrieve -> assemble -> generate */
+@keyframes ragflow{0%{transform:translate(0,0);opacity:0;}5%{opacity:1;}22%{transform:translate(165px,0);}30%{transform:translate(165px,0);}48%{transform:translate(345px,0);}56%{transform:translate(345px,0);}74%{transform:translate(525px,0);}82%{transform:translate(525px,0);}95%{transform:translate(660px,0);opacity:1;}100%{transform:translate(660px,0);opacity:0;}}
+.ragp{animation:ragflow 8s linear infinite;}
+@keyframes chunkpop{0%,100%{opacity:.2;}35%,70%{opacity:1;}}
+.chp1{animation:chunkpop 8s ease-in-out infinite;animation-delay:1.6s;}
+.chp2{animation:chunkpop 8s ease-in-out infinite;animation-delay:1.9s;}
+.chp3{animation:chunkpop 8s ease-in-out infinite;animation-delay:2.2s;}
+/* vector neighbors light up */
+@keyframes nb{0%,100%{opacity:.25;r:5;}40%,65%{opacity:1;}}
+.nbdot{animation:nb 5s ease-in-out infinite;}
+.nb2{animation-delay:.3s;}.nb3{animation-delay:.6s;}
+
+/* ============ TECHNICAL FAMILY RE-SKIN (Fraunces · IBM Plex Sans · JetBrains Mono) ============ */
+:root{
+  --display:'Fraunces','Times New Roman',serif;
+  --body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;
+  --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+}
+body{font-family:var(--body);}
+.cover-volnum,.cover-title,h2,h3,.scenario h3,.worked h3,.kpi .k-num,.stage .s-num,.glossary dt{font-family:var(--display);}
+.cover-title{font-weight:400;letter-spacing:-0.005em;}
+.cover-volnum{font-weight:400;}
+h2,h3{font-weight:500;}
+.cover-subtitle{font-family:var(--display);font-style:italic;font-weight:400;}
+.lead{font-family:var(--display);font-style:italic;color:var(--slate);}
+.cover-series,.cover-vol-badge,.cover-meta .k,.cover-foot,.sec-eyebrow,h4,
+.callout .c-label,.anim-frame .a-title,.anim-badge,nav.toc .toc-title,
+nav.toc a .n,.scenario .sc-tag,.worked .w-label,.xref,.ref-block .r-src,
+.ref-block .r-url,th,thead th,td .mono,.math{font-family:var(--mono);}
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="cover-top">
+    <div class="cover-series">Self-Learning Primer Series &middot; System Design</div>
+    <div class="cover-vol-badge">Volume 12 &middot; of 14</div>
+  </div>
+  <div class="cover-mid">
+    <div class="cover-volnum">12</div>
+    <div class="cover-title">Retrieval &amp; Data Architecture for AI</div>
+    <div class="cover-subtitle">How knowledge reaches the model &mdash; vectors, RAG, features, and evaluation</div>
+    <p class="cover-lead">Models know what they were trained on; estates run on what happened this morning. Retrieval is the bridge &mdash; and it is data architecture, not magic: embedding pipelines, vector indexes, chunking decisions, hybrid search, freshness (Vol 04's invalidation problem in a new costume), feature stores for classical ML, the evaluation infrastructure that keeps any of it honest, and the permission model that keeps retrieval from becoming the estate's biggest access-control bypass. The volume where Vols 03&ndash;05 and 10 report for AI duty.</p>
+    <div class="cover-throughline">Every design is a trade-off made explicit &mdash; scale nothing you can't observe, fail nothing you can't recover, and automate nothing you can't govern.</div>
+  </div>
+  <div>
+    <div class="cover-meta">
+      <div><div class="k">Volume</div><div class="v">12 of 14</div></div>
+      <div><div class="k">Domain</div><div class="v">System Design &middot; AI Arc</div></div>
+      <div><div class="k">Audience</div><div class="v">Consultants &amp; Architects</div></div>
+      <div><div class="k">Version</div><div class="v">1.0 &middot; Jul 2026</div></div>
+      <div><div class="k">Reading Time</div><div class="v">~60 minutes</div></div>
+    </div>
+    <div class="cover-foot"><span>Self-Learning Primer Series</span><span>Scroll to begin &darr;</span></div>
+  </div>
+</div>
+
+<div class="grid">
+<nav class="toc">
+  <div class="toc-title">Contents</div>
+  <a href="#s01"><span class="n">01</span>Knowledge Reaching the Model</a>
+  <a href="#s02"><span class="n">02</span>Embeddings &amp; Vector Search</a>
+  <a href="#s03"><span class="n">03</span>The Indexing Pipeline</a>
+  <a href="#s04"><span class="n">04</span>RAG, End to End</a>
+  <a href="#s05"><span class="n">05</span>Hybrid Retrieval &amp; Reranking</a>
+  <a href="#s06"><span class="n">06</span>Freshness &amp; Synchronization</a>
+  <a href="#s07"><span class="n">07</span>Feature Stores &amp; ML Pipelines</a>
+  <a href="#s08"><span class="n">08</span>Evaluation Infrastructure</a>
+  <a href="#s09"><span class="n">09</span>Permissions &amp; Governance</a>
+  <a href="#s10"><span class="n">10</span>Worked Example A &middot; Copilot RAG</a>
+  <a href="#s11"><span class="n">11</span>Worked Example B &middot; Fraud Feature Store</a>
+  <a href="#s12"><span class="n">12</span>Worked Example C &middot; Permission-Aware Retrieval</a>
+  <a href="#s13"><span class="n">13</span>The Consultant's Lens</a>
+  <a href="#s14"><span class="n">14</span>Glossary</a>
+  <a href="#s15"><span class="n">15</span>References &amp; Reading Order</a>
+</nav>
+
+<main>
+
+<section id="s01">
+  <div class="sec-eyebrow">Section 01</div>
+  <h2>Knowledge Reaching the Model</h2>
+  <p class="lead">Three ways to give a model knowledge, and the economics that sort them: put it in the weights (training/fine-tuning &mdash; slow, expensive, static), put it in the prompt (fast, priced per token per call &mdash; Vol 11's KV arithmetic), or build the machinery that puts the <em>right</em> knowledge in the prompt at the right moment. The third is retrieval, and it wins for anything that changes.</p>
+  <ul>
+    <li><strong>Retrieval is a projection (Vol 03's word):</strong> a query-optimized derived copy of source data &mdash; eventually consistent with its sources, with all the staleness obligations that implies (Section 06). Treating the vector index as "just an AI thing" rather than a governed data projection is the root of most RAG estate problems.</li>
+    <li><strong>Fine-tune for <em>form</em>, retrieve for <em>facts</em>:</strong> the practical division. Tuning teaches style, format, and task shape; retrieval supplies the case file, the current policy, the entity's history. Estates that fine-tune facts inherit a retraining treadmill and an audit problem ("which version knew what, when?").</li>
+    <li><strong>Context is a budget (Vol 11):</strong> retrieval's product is not "relevant documents" but <em>the best k-thousand tokens</em> for this query &mdash; a ranking-under-budget problem. Everything in Sections 02&ndash;05 serves that framing.</li>
+  </ul>
+</section>
+
+<section id="s02">
+  <div class="sec-eyebrow">Section 02</div>
+  <h2>Embeddings &amp; Vector Search <span class="anim-badge">Animated</span></h2>
+  <p class="lead">An embedding model maps text (or images, or transactions) to a point in high-dimensional space where semantic similarity becomes geometric proximity. Vector search is nearest-neighbour lookup in that space &mdash; and doing it fast at scale is an indexing problem with familiar trade-offs.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">Nearest Neighbours in Embedding Space</div>
+    <div class="a-sub">The query lands in the space (dark); the index returns its nearest neighbours (pulsing) &mdash; documents whose <em>meaning</em> is close, whatever their words.</div>
+    <svg viewBox="0 0 860 210" xmlns="http://www.w3.org/2000/svg" aria-label="Animated nearest neighbour retrieval in embedding space">
+      <rect x="120" y="20" width="480" height="170" fill="#F0F0F1" stroke="#A7A9AC" stroke-width="1"/>
+      <circle cx="200" cy="60" r="5" fill="#A7A9AC"/><circle cx="260" cy="150" r="5" fill="#A7A9AC"/>
+      <circle cx="330" cy="45" r="5" fill="#A7A9AC"/><circle cx="480" cy="70" r="5" fill="#A7A9AC"/>
+      <circle cx="530" cy="160" r="5" fill="#A7A9AC"/><circle cx="180" cy="120" r="5" fill="#A7A9AC"/>
+      <circle cx="430" cy="170" r="5" fill="#A7A9AC"/><circle cx="560" cy="40" r="5" fill="#A7A9AC"/>
+      <circle cx="390" cy="105" r="8" fill="#404040"/>
+      <text x="390" y="93" font-family="Arial" font-size="9.5" font-weight="bold" fill="#404040" text-anchor="middle">query</text>
+      <circle class="nbdot" cx="352" cy="128" r="5" fill="#007CC3"/>
+      <circle class="nbdot nb2" cx="428" cy="92" r="5" fill="#007CC3"/>
+      <circle class="nbdot nb3" cx="368" cy="72" r="5" fill="#007CC3"/>
+      <line x1="390" y1="105" x2="352" y2="128" stroke="#3699DA" stroke-width="1.5" stroke-dasharray="3 3"/>
+      <line x1="390" y1="105" x2="428" y2="92" stroke="#3699DA" stroke-width="1.5" stroke-dasharray="3 3"/>
+      <line x1="390" y1="105" x2="368" y2="72" stroke="#3699DA" stroke-width="1.5" stroke-dasharray="3 3"/>
+      <text x="630" y="70" font-family="Arial" font-size="10" fill="#6D6E71">grey: indexed chunks</text>
+      <text x="630" y="88" font-family="Arial" font-size="10" fill="#007CC3">blue: top-k neighbours</text>
+      <text x="630" y="120" font-family="Arial" font-size="10" fill="#6D6E71">ANN indexes make this</text>
+      <text x="630" y="134" font-family="Arial" font-size="10" fill="#6D6E71">sub-linear &mdash; approximate</text>
+      <text x="630" y="148" font-family="Arial" font-size="10" fill="#6D6E71">by design, recall tunable</text>
+    </svg>
+    <div class="a-caption">A 2-D cartoon of a ~1,000-dimensional reality &mdash; but the design intuitions carry: density, cluster structure, and the query's landing spot determine what "nearby" returns.</div>
+  </div>
+
+  <ul>
+    <li><strong>ANN indexes trade exactness for speed (a familiar bargain):</strong> graph-based indexes (HNSW-class) give excellent recall at low latency with heavy memory; partition/compression schemes (IVF-PQ-class) trade recall and add a training step for a fraction of the footprint. Recall@k vs. latency vs. memory is a measured curve per corpus &mdash; demand it from vendors like a Vol 03 benchmark.</li>
+    <li><strong>The embedding model is a versioned dependency:</strong> change it and every stored vector is in the wrong space &mdash; re-embed the corpus or run dual indexes through migration. Version-stamp vectors (Vol 11's composite-version discipline reaches the index) and budget re-embedding as a real operation, because model upgrades will keep coming.</li>
+    <li><strong>Vector capability now lives in two shapes:</strong> dedicated vector databases, and vector indexes inside the incumbent stores (relational extensions, search engines). Vol 03's guarantees test settles it: if you need the filters, transactions, and operational maturity of the incumbent, its vector index usually wins; dedicated engines earn their place at large scale or specialized recall/latency needs. Polyglot rules (Vol 03, Section 10) apply &mdash; the vector index is a projection with an owner.</li>
+  </ul>
+</section>
+
+<section id="s03">
+  <div class="sec-eyebrow">Section 03</div>
+  <h2>The Indexing Pipeline</h2>
+  <p class="lead">Retrieval quality is mostly decided before any query arrives &mdash; in the pipeline that turns source documents into indexed chunks. It is an ETL system (Vol 05 shapes throughout) whose design choices are retrieval's real tuning knobs.</p>
+  <ul>
+    <li><strong>Chunking is the underrated decision:</strong> too large and retrieval returns haystacks (and burns Vol 11's context budget); too small and meaning fragments. Structure-aware chunking (sections, tables kept whole, case-note boundaries) beats fixed windows; overlap covers boundary questions; and attaching <em>context headers</em> to each chunk (document title, section path, entity IDs, dates) massively improves both retrieval and the model's use of what's retrieved.</li>
+    <li><strong>Metadata is half the index:</strong> every chunk carries source ID, timestamps, entity references, classification, and permissions (Section 09) &mdash; the filter predicates that make Section 05's hybrid queries possible. A vector store without rich metadata filtering is a demo.</li>
+    <li><strong>It's a pipeline, so pipeline rules apply:</strong> idempotent upserts keyed by source-chunk identity (Vol 05), event-driven incremental updates off source change streams (Section 06), dead-letter handling for unparseable documents, and lineage &mdash; every chunk answerable to "which source, which version, ingested when" (Vol 10's audit stance, applied to knowledge).</li>
+  </ul>
+</section>
+
+<section id="s04">
+  <div class="sec-eyebrow">Section 04</div>
+  <h2>RAG, End to End <span class="anim-badge">Animated</span></h2>
+  <p class="lead">Retrieval-augmented generation assembles a prompt from retrieved knowledge and generates a grounded answer. As a system it is four stages, each with its own failure modes and its own span in the Vol 09 trace.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">The RAG Request Path</div>
+    <div class="a-sub">Query &rarr; retrieve (chunks pulse in) &rarr; assemble under the context budget &rarr; generate with citations. Each stage is observable, versioned, and separately tunable.</div>
+    <svg viewBox="0 0 860 210" xmlns="http://www.w3.org/2000/svg" aria-label="Animated RAG pipeline stages">
+      <g><rect x="60" y="60" width="130" height="60" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1.5"/><text x="125" y="86" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">QUERY</text><text x="125" y="102" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">+ user context</text></g>
+      <g><rect x="240" y="60" width="130" height="60" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/><text x="305" y="80" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">RETRIEVE</text><text x="305" y="96" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">hybrid search + filters</text><text x="305" y="110" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">+ rerank</text></g>
+      <g><rect x="420" y="60" width="130" height="60" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/><text x="485" y="80" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">ASSEMBLE</text><text x="485" y="96" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">context budget,</text><text x="485" y="110" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">dedupe, order, cite refs</text></g>
+      <g><rect x="600" y="60" width="130" height="60" fill="#404040"/><text x="665" y="80" font-family="Arial" font-size="11" font-weight="bold" fill="#FFFFFF" text-anchor="middle">GENERATE</text><text x="665" y="96" font-family="Arial" font-size="9" fill="#A7A9AC" text-anchor="middle">grounded answer</text><text x="665" y="110" font-family="Arial" font-size="9" fill="#A7A9AC" text-anchor="middle">Vol 11 serving</text></g>
+      <line x1="190" y1="90" x2="240" y2="90" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="370" y1="90" x2="420" y2="90" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="550" y1="90" x2="600" y2="90" stroke="#D6DCEA" stroke-width="2"/>
+      <g class="chp1"><rect x="250" y="140" width="60" height="18" fill="#3699DA"/><text x="280" y="153" font-family="Arial" font-size="8" fill="#FFFFFF" text-anchor="middle">chunk 1</text></g>
+      <g class="chp2"><rect x="316" y="140" width="60" height="18" fill="#3699DA"/><text x="346" y="153" font-family="Arial" font-size="8" fill="#FFFFFF" text-anchor="middle">chunk 2</text></g>
+      <g class="chp3"><rect x="382" y="140" width="60" height="18" fill="#3699DA"/><text x="412" y="153" font-family="Arial" font-size="8" fill="#FFFFFF" text-anchor="middle">chunk 3</text></g>
+      <g class="ragp"><circle cx="125" cy="35" r="6" fill="#007CC3"/></g>
+      <text x="60" y="190" font-family="Arial" font-size="10" fill="#6D6E71">Every stage stamped into the composite version; every chunk's identity logged &mdash; the citation trail is the audit trail.</text>
+    </svg>
+    <div class="a-caption">Grounding failures decompose by stage: wrong chunks (retrieval), right chunks drowned (assembly), right context ignored or contradicted (generation). Section 08's evals measure each seam separately &mdash; "the RAG is bad" is not a diagnosis.</div>
+  </div>
+
+  <ul>
+    <li><strong>Assembly is a real component:</strong> dedupe near-identical chunks, order for the model's attention (strongest evidence early and late), enforce the token budget with ranked truncation, and attach citation identifiers the model must use &mdash; grounded citation is both a quality technique and the Vol 10 auditability answer ("which sources produced this narrative?").</li>
+    <li><strong>Query transformation earns its keep on real corpora:</strong> rewriting conversational queries into retrievable form, decomposing multi-part questions, expanding entity aliases (fincrime corpora are alias-rich) &mdash; small-model pre-stages (Vol 11's edge position) doing classical IR's work.</li>
+    <li><strong>Failure semantics per Vol 08:</strong> retrieval degraded &rarr; the system says so and narrows its claims (a copilot that answers from thin context <em>marked as such</em> beats one that confabulates confidently); retrieval empty on a should-hit query is an alert (Section 08's metrics), not a silent shrug.</li>
+  </ul>
+</section>
+
+<section id="s05">
+  <div class="sec-eyebrow">Section 05</div>
+  <h2>Hybrid Retrieval &amp; Reranking</h2>
+  <p class="lead">Vectors are not the whole of search. Production retrieval combines lexical precision, semantic recall, structured filters, and a reranking pass &mdash; because each catches what the others miss.</p>
+  <table class="neutral">
+    <tr><th>Layer</th><th>Catches</th><th>Misses</th></tr>
+    <tr><td><strong>Lexical (BM25-class)</strong></td><td>Exact terms: names, account numbers, statute references, error codes</td><td>Paraphrase, synonymy &mdash; meaning without the words</td></tr>
+    <tr><td><strong>Vector (semantic)</strong></td><td>Meaning across vocabularies; "structuring" &harr; "smurfing"</td><td>Rare exact identifiers; can smear precision on jargon</td></tr>
+    <tr><td><strong>Metadata filters</strong></td><td>Hard constraints: this entity, this date range, this jurisdiction, this permission set (Section 09)</td><td>&mdash; they don't rank, they gate</td></tr>
+    <tr><td><strong>Reranker (cross-encoder)</strong></td><td>Fine relevance ordering over the fused candidate set</td><td>Nothing &mdash; but it's the latency line-item; budget it (Vol 11's triangle)</td></tr>
+  </table>
+  <p><strong>The standard shape:</strong> lexical and vector retrieve in parallel &rarr; fuse (reciprocal-rank-fusion-class) &rarr; filter &rarr; rerank top ~50 &rarr; assemble top-k. In fincrime corpora the lexical layer is not optional &mdash; an investigator searching an account number expects that account, not its semantic neighbourhood. Hybrid is the default; pure-vector is the demo that fails its first name search.</p>
+</section>
+
+<section id="s06">
+  <div class="sec-eyebrow">Section 06</div>
+  <h2>Freshness &amp; Synchronization</h2>
+  <p class="lead">The index is a cache of the estate's knowledge &mdash; and Vol 04's laws apply verbatim: every projection carries a freshness bound, an update path, and a backstop.</p>
+  <ul>
+    <li><strong>Event-driven incremental sync as the default:</strong> source change streams (Vol 05; CDC where sources lack events) drive chunk-level upserts and &mdash; the forgotten half &mdash; <em>deletes</em>. A revoked policy document or sealed case note that lingers in the index is a correctness and compliance failure; deletion propagation gets tested like the control it is (right-to-erasure reaches vectors too &mdash; Vol 10's crypto-shredding has an index-tombstone cousin).</li>
+    <li><strong>Freshness bounds per corpus, stated:</strong> live case material &mdash; minutes (investigators act on it); policy/procedure corpus &mdash; hours with publication-triggered sync; historical archive &mdash; static by nature. The Vol 01 question ("who is harmed by staleness, after how long?") assigns each corpus its number, and Section 08's metrics watch the actual lag.</li>
+    <li><strong>Rebuild capability is the backstop:</strong> full re-index from sources (and re-embedding, Section 02) as a rehearsed procedure with a measured duration &mdash; the Vol 08 drill for the knowledge plane. Blue/green index swaps (Vol 04's versioned-swap pattern at corpus scale) make it a non-event.</li>
+  </ul>
+</section>
+
+<section id="s07">
+  <div class="sec-eyebrow">Section 07</div>
+  <h2>Feature Stores &amp; ML Pipelines</h2>
+  <p class="lead">Classical ML &mdash; the fraud scores and detection models that predate the LLM wave and still carry most decisions &mdash; has its own retrieval problem: serving the model the same features at decision time that it saw in training.</p>
+  <ul>
+    <li><strong>The feature store's contract:</strong> features defined once (versioned transformations over Vol 05's streams and Vol 03's stores), materialized twice &mdash; offline (training datasets with point-in-time correctness) and online (low-latency lookup at scoring time, Vol 04's key-value position). One definition, two views: the cure for train/serve skew, the classic silent killer of model performance.</li>
+    <li><strong>Point-in-time correctness is the subtle requirement:</strong> training rows must join features <em>as they were</em> at each historical decision moment &mdash; not today's values (leakage that inflates offline metrics and evaporates in production). This is Vol 03's "as of last March" reconstruction requirement, industrialized.</li>
+    <li><strong>Online serving inherits the estate's disciplines:</strong> the fraud scorer's feature lookup sits inside a payment latency budget (Vol 02) &rarr; single-digit-ms reads, cached with stated freshness (some features tolerate minutes; velocity counters don't &mdash; per-feature bounds); degraded mode when the store is dark (Vol 08's stand-in rules floor used default feature values, documented).</li>
+    <li><strong>Drift monitoring closes the loop:</strong> input-distribution and score-distribution tracking per feature and model version (Vol 09's dashboards, ML columns) &mdash; the payday distribution shift and the new-product feature gap show up as alerts, not as quarter-end performance mysteries.</li>
+  </ul>
+</section>
+
+<section id="s08">
+  <div class="sec-eyebrow">Section 08</div>
+  <h2>Evaluation Infrastructure</h2>
+  <p class="lead">Vol 11 gated model changes on evals; this section is the machinery. Evaluation is a production system &mdash; datasets, harnesses, metrics, and dashboards &mdash; not a notebook someone ran in March.</p>
+  <ul>
+    <li><strong>Golden sets as governed assets:</strong> per use case, curated query&ndash;expected-outcome pairs (including hard negatives and permission-boundary cases &mdash; Section 09's tests live here too), versioned, owned, refreshed from production samples and incident findings (Vol 08's learning loop feeding the eval set). Small and honest beats large and stale.</li>
+    <li><strong>Measure the stages separately (Section 04's decomposition):</strong> retrieval &mdash; recall@k, precision@k, MRR against labeled relevance; generation &mdash; groundedness (claims supported by retrieved context), citation accuracy, task-specific rubric scores (calibrated judge models with periodic human agreement checks); end-to-end &mdash; task success and override rates from Vol 13's human checkpoints, the ground truth that keeps judge models honest.</li>
+    <li><strong>Run it three ways:</strong> offline on golden sets (gating changes &mdash; Vol 11's pipeline), online on sampled production traffic (drift and regression detection, trended per composite version), and adversarially on a cadence (injection attempts, permission probes, confabulation bait &mdash; the red-team set, Vol 10's threat modeling applied to the knowledge plane).</li>
+  </ul>
+</section>
+
+<section id="s09">
+  <div class="sec-eyebrow">Section 09</div>
+  <h2>Permissions &amp; Governance</h2>
+  <p class="lead">A retrieval system aggregates the estate's knowledge and serves it to a very persuasive interface. Without permission awareness it is the largest access-control bypass ever installed &mdash; Vol 10's isolation test, failed at the knowledge layer.</p>
+  <ul>
+    <li><strong>The invariant: retrieval returns only what <em>this user</em> could read at the source.</strong> Mechanism: permission metadata on every chunk (Section 03), the caller's identity propagated into the retrieval call (Vol 10, Section 02 &mdash; no laundering through a powerful service account), and filters applied <em>in the index query</em>, not post-hoc in application code where a bug leaks. Market scoping, case assignment (ReBAC), sensitivity tiers &mdash; the Vol 10 Worked A model reaches the vector store intact.</li>
+    <li><strong>Permission <em>changes</em> must propagate:</strong> a case sealed, an investigator's market access revoked &mdash; Section 06's sync pipeline carries ACL updates with the same urgency as content updates, and the eval suite's permission probes (Section 08) verify continuously.</li>
+    <li><strong>Lineage completes governance:</strong> every answer traceable to chunk IDs &rarr; source versions &rarr; ingestion events (Sections 03&ndash;04) &mdash; so "why did the copilot say this?" has a documentary answer, and a poisoned or erroneous source can be traced <em>forward</em> to every answer it touched. The recall procedure for bad knowledge is a designed operation, not an apology.</li>
+  </ul>
+</section>
+
+<section id="s10">
+  <div class="sec-eyebrow">Section 10</div>
+  <h2>Worked Example A &middot; The Investigation Copilot's RAG</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; RAG Design</span>
+    <h3>The brief</h3>
+    <p>Design the retrieval layer behind Vol 11's on-prem copilot: corpora are the case platform (Vol 03), the alert/event history (Vols 03/05), typologies and internal procedures, and regulatory guidance. Investigators ask entity-centric questions ("what do we know about X and their counterparties?") and procedure questions ("what does our policy require for this scenario?").</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Corpora with different physics, indexed differently (Section 06).</strong> Case material: event-driven sync off the case platform's event stream (Vol 03's <span style="font-family:var(--mono);">case_events</span> was RAG-ready by accident), freshness minutes, permission-heavy. Procedures/typologies: publication-triggered sync, freshness hours, broadly readable. Regulatory guidance: curated ingestion with provenance flags. One index, three corpus configs &mdash; not three platforms.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Chunking for the domain (Section 03).</strong> Case notes chunked at note boundaries with entity-ID headers; transaction summaries pre-aggregated per entity-period (raw events would drown the budget &mdash; Section 01's ranking-under-budget framing decides this); procedures chunked by section with obligation headers. Entity aliases expanded at query time (Section 04's transformation stage) &mdash; fincrime's alias problem met with IR, not hope.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Hybrid, non-negotiably (Section 05).</strong> Account numbers, case IDs, and names demand lexical precision; typology questions need semantic recall; entity and market filters gate everything. Fusion + rerank, with the reranker's ~80ms inside Vol 11's TTFT budget &mdash; measured, not assumed.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Permissions as the load-bearing wall (Section 09).</strong> Investigator identity flows into every index query; case chunks filtered by assignment and market (the Vol 10 model, verbatim); sealed-case tombstones propagate within minutes and are eval-probed weekly. The demo that skipped this would have been the bank's biggest access bypass &mdash; named as such in the design record.</div></div>
+    <div class="w-step"><div class="n">5</div><div class="t"><strong>Grounding with receipts (Sections 04, 08).</strong> Answers cite chunk IDs rendered as links into the case platform; groundedness and citation-accuracy evals gate every composite-version change; override/correction signals from investigators (Vol 13's checkpoints) feed the golden set. The copilot's credibility is an artefact of this loop, not of the model's eloquence.</div></div>
+  </div>
+</section>
+
+<section id="s11">
+  <div class="sec-eyebrow">Section 11</div>
+  <h2>Worked Example B &middot; The Fraud Scoring Feature Store</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; ML Data Architecture</span>
+    <h3>The brief</h3>
+    <p>The fraud model scores every payment inside the Vol 02 budget (its slice: 50ms). Features span slow-moving profile attributes, medium-velocity aggregates (7-day counterparty counts), and hot velocity counters (transactions in the last 10 minutes). Training happens monthly on two years of history. Design the feature architecture.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>One definition, two materializations (Section 07).</strong> Feature transformations defined versioned in the store; offline view materialized into training datasets with point-in-time joins over the Vol 03 event history (the "as of" reconstruction, industrialized); online view served from the key-value tier (Vol 04's position) keyed by entity.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Three freshness classes, three pipelines.</strong> Profile attributes: daily batch from the KYC platform (staleness hours &mdash; harmless, stated). Aggregates: streaming jobs over the Vol 05 backbone, minutes. Velocity counters: computed in-path against the hot store, sub-second &mdash; because a stale velocity counter is a defeated control, per-feature bounds per the Vol 01 question.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>The 50ms budget, decomposed (Vol 02's method).</strong> One batched read (all features for the entity in a single key-value fetch, Vol 04's key design) ~3ms + model inference ~10ms + overhead &mdash; comfortable. The anti-pattern refused: per-feature fetches would have spent the budget on Vol 02's round-trip toll alone.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Degraded mode and drift (Vols 08&ndash;09).</strong> Feature store dark &rarr; the signed stand-in: defaults for profile/aggregate features, hard decline rules on velocity-critical patterns &mdash; the risk owner's signature on which features may default and which fail closed. Drift dashboards per feature; training/serving skew checked by replaying a day's production requests through the offline path monthly &mdash; the reconciliation control of the ML plane.</div></div>
+  </div>
+</section>
+
+<section id="s12">
+  <div class="sec-eyebrow">Section 12</div>
+  <h2>Worked Example C &middot; Permission-Aware Retrieval Under Audit</h2>
+  <div class="scenario adv">
+    <span class="sc-tag">Scenario &middot; Governance Proof</span>
+    <h3>The brief</h3>
+    <p>Internal audit challenges the copilot: "Demonstrate that retrieval cannot expose sealed cases, cross-market data, or content beyond an investigator's entitlements &mdash; and that you would detect it if it did." Produce the evidence architecture.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>The layer-by-layer proof (Vol 10, Section 07's test, knowledge edition).</strong> Identity: investigator token propagated end-to-end, no service-account laundering &mdash; shown by trace samples (Vol 09). Query: permission predicates compiled into every index query &mdash; shown by query logs with predicates visible. Data: chunk ACL metadata sourced from the case platform's authority, never hand-set &mdash; shown by lineage. Sync: seal/revoke events propagating with measured lag &mdash; shown by the Section 06 dashboards.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Continuous negative testing (Section 08).</strong> The permission-probe suite: known-sealed cases queried under non-entitled identities nightly; cross-market probes per market pair; results trended, alert on any hit. Audit gets the suite's history &mdash; "we would detect it" backed by twelve months of not detecting it, plus the two seeded canary probes that <em>must</em> hit (proving the detector works &mdash; the test of the test).</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Decision logging at the retrieval boundary.</strong> Every retrieval logs caller, predicates, chunk IDs returned (Vol 10's decision-log discipline at a new enforcement point) &mdash; so any answer's knowledge provenance and its permission basis reconstruct together. The audit sample: pick ten answers, walk each back to chunks, sources, and entitlement basis &mdash; performed live in the audit meeting, which is the point.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>The residual, stated (Vol 10's honesty rule).</strong> The model can only leak what retrieval returned this session &mdash; but investigators can paste content into prompts; that path is governed by the gateway's logging and DLP (Vol 11 Worked B), noted as a people-process control, not an architecture claim. Residual register updated; audit closes with findings on cadence items, not on design.</div></div>
+  </div>
+</section>
+
+<section id="s13">
+  <div class="sec-eyebrow">Section 13</div>
+  <h2>The Consultant's Lens</h2>
+  <p class="lead">Five questions for any estate building or buying retrieval.</p>
+  <table>
+    <tr><th>#</th><th>The question</th><th>What it exposes</th></tr>
+    <tr><td>1</td><td>"Search an exact account number and a paraphrased typology &mdash; live. What comes back?"</td><td>Hybrid reality vs. pure-vector demo; the first-name-search failure</td></tr>
+    <tr><td>2</td><td>"When a case is sealed, how long until the index forgets &mdash; and how do you know?"</td><td>Deletion propagation, the forgotten half of sync</td></tr>
+    <tr><td>3</td><td>"Whose identity does the index query run as?"</td><td>The service-account bypass &mdash; the single highest-risk finding in RAG estates</td></tr>
+    <tr><td>4</td><td>"Show me retrieval recall and groundedness for the last three composite versions."</td><td>Evaluation as infrastructure vs. the March notebook</td></tr>
+    <tr><td>5</td><td>"For the fraud model: how do you know serving features match training features?"</td><td>Train/serve skew controls; point-in-time correctness awareness</td></tr>
+  </table>
+</section>
+
+<section id="s14">
+  <div class="sec-eyebrow">Section 14</div>
+  <h2>Glossary</h2>
+  <dl class="glossary">
+    <dt>ANN (approximate nearest neighbour)</dt><dd>Sub-linear similarity search trading exact recall for speed; HNSW- and IVF-PQ-class indexes.</dd>
+    <dt>Chunking</dt><dd>Splitting sources into retrieval units; structure-aware boundaries plus context headers set retrieval quality.</dd>
+    <dt>Embedding</dt><dd>A learned vector representation placing semantically similar content near in space; a versioned dependency of the index.</dd>
+    <dt>Feature store</dt><dd>Versioned feature definitions materialized offline (training, point-in-time correct) and online (low-latency serving).</dd>
+    <dt>Golden set</dt><dd>Curated, versioned query&ndash;expected-outcome pairs gating changes; refreshed from production and incidents.</dd>
+    <dt>Groundedness</dt><dd>The degree to which generated claims are supported by the retrieved context; a primary generation metric.</dd>
+    <dt>Hybrid retrieval</dt><dd>Fusion of lexical, vector, and filtered search, usually reranked; the production default.</dd>
+    <dt>Lineage</dt><dd>Traceability from answer to chunks to source versions to ingestion events; governance's backbone.</dd>
+    <dt>Point-in-time correctness</dt><dd>Training joins that reflect feature values as of each historical moment, preventing leakage.</dd>
+    <dt>RAG</dt><dd>Retrieval-augmented generation: retrieve &rarr; assemble &rarr; generate, each stage observable and versioned.</dd>
+    <dt>Reranker</dt><dd>A cross-encoder ordering the fused candidate set by fine-grained relevance; quality's latency line-item.</dd>
+    <dt>Recall@k / precision@k / MRR</dt><dd>Retrieval metrics over labeled sets: coverage, purity, and rank quality of the top-k.</dd>
+    <dt>Train/serve skew</dt><dd>Divergence between training-time and serving-time features; the feature store's reason to exist.</dd>
+  </dl>
+</section>
+
+<section id="s15">
+  <div class="sec-eyebrow">Section 15</div>
+  <h2>References &amp; Reading Order</h2>
+  <p class="lead">Order: 1&ndash;2 for retrieval foundations, 3&ndash;4 for RAG practice, 5&ndash;7 for features and evaluation.</p>
+  <div class="ref-block"><span class="r-num">01</span><span class="r-src">Lewis et al.</span><div class="r-title">Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks (the RAG paper)</div><div class="r-url">arxiv.org/abs/2005.11401</div></div>
+  <div class="ref-block"><span class="r-num">02</span><span class="r-src">Malkov &amp; Yashunin</span><div class="r-title">Efficient and Robust Approximate Nearest Neighbor Search Using HNSW Graphs</div><div class="r-url">arxiv.org/abs/1603.09320</div></div>
+  <div class="ref-block"><span class="r-num">03</span><span class="r-src">Manning, Raghavan &amp; Sch&uuml;tze</span><div class="r-title">Introduction to Information Retrieval &mdash; the lexical half hybrid search stands on</div><div class="r-url">nlp.stanford.edu/IR-book</div></div>
+  <div class="ref-block"><span class="r-num">04</span><span class="r-src">Anthropic</span><div class="r-title">Contextual Retrieval &mdash; context headers and hybrid fusion in practice</div><div class="r-url">anthropic.com/news/contextual-retrieval</div></div>
+  <div class="ref-block"><span class="r-num">05</span><span class="r-src">Feast / Tecton Docs</span><div class="r-title">Feature store concepts &mdash; offline/online materialization and point-in-time joins</div><div class="r-url">docs.feast.dev</div></div>
+  <div class="ref-block"><span class="r-num">06</span><span class="r-src">Sculley et al. &middot; Google</span><div class="r-title">Hidden Technical Debt in Machine Learning Systems &mdash; the skew and pipeline debt canon</div><div class="r-url">papers.nips.cc/paper/5656-hidden-technical-debt-in-machine-learning-systems</div></div>
+  <div class="ref-block"><span class="r-num">07</span><span class="r-src">Es et al.</span><div class="r-title">RAGAS: Automated Evaluation of Retrieval Augmented Generation</div><div class="r-url">arxiv.org/abs/2309.15217</div></div>
+  <div class="callout" style="margin-top:20px;">
+    <div class="c-label">Next in the series</div>
+    <strong>Volume 13 &middot; Agentic System Infrastructure</strong> &mdash; what autonomous systems run on: orchestration and durable execution, tool sandboxing, memory architectures, guardrails and human checkpoints as system components, agent identity, and the audit trail of machine reasoning.
+  </div>
+</section>
+
+<div style="border-top:1px solid var(--rule);padding-top:18px;margin-top:40px;font-size:11px;color:var(--slate);letter-spacing:2px;text-transform:uppercase;">
+  System Design Series &middot; Vol 12 of 14 &middot; Retrieval &amp; Data Architecture for AI
+</div>
+
+</main>
+</div>
+<footer style="background:#182534;color:#A7A9AC;padding:26px 40px;font-size:12px;letter-spacing:1px;text-align:center;font-family:var(--mono,'JetBrains Mono',monospace);">Infosys Consulting&nbsp;·&nbsp;System Design Series&nbsp;·&nbsp;Vol. 12 of 14 — Retrieval &amp; Data Architecture for AI&nbsp;·&nbsp;<a href="index.html" style="color:#3699DA;text-decoration:none;">Series index →</a></footer>
+</body>
+</html>

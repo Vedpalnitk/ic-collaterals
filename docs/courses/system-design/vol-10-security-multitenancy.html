@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>System Design Series · Vol 10 · Security & Multi-tenancy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght,SOFT,WONK@0,9..144,300..900,0..100,0..1;1,9..144,300..900,0..100,0..1&family=IBM+Plex+Sans:ital,wght@0,300..700;1,300..700&family=JetBrains+Mono:ital,wght@0,300..700;1,300..700&display=swap" rel="stylesheet" />
+<style>
+:root{
+  --deep-blue:#182534; --blue:#007CC3; --lt-blue:#3699DA; --pavement:#404040;
+  --stone:#A7A9AC; --slate:#6D6E71; --tint-blue:#E6F2FA; --tint-stone:#F0F0F1;
+  --rule:#D6DCEA; --white:#FFFFFF;
+  --sev-high:#C0392B; --sev-med:#E67E22; --sev-low:#27AE60;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{font-family:Arial,Helvetica,sans-serif;color:var(--pavement);background:var(--white);font-size:15px;line-height:1.65;}
+
+/* ============ COVER PAGE ============ */
+.cover{min-height:100vh;background:var(--deep-blue);color:var(--white);display:flex;flex-direction:column;justify-content:space-between;padding:56px 72px;page-break-after:always;}
+.cover-top{display:flex;justify-content:space-between;align-items:flex-start;}
+.cover-series{font-size:12px;letter-spacing:4px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;}
+.cover-vol-badge{font-size:12px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;}
+.cover-mid{margin:40px 0;}
+.cover-volnum{font-size:110px;font-weight:bold;color:var(--lt-blue);line-height:1;opacity:.9;}
+.cover-title{font-size:64px;font-weight:bold;line-height:1.08;margin:18px 0 14px;max-width:900px;}
+.cover-subtitle{font-size:22px;color:var(--lt-blue);font-weight:bold;margin-bottom:22px;}
+.cover-lead{font-size:16px;color:#c9d3dc;max-width:760px;line-height:1.7;}
+.cover-throughline{margin-top:26px;padding:16px 22px;border-left:4px solid var(--lt-blue);background:rgba(54,153,218,.08);max-width:760px;font-size:15px;font-style:italic;color:#dbe6ef;}
+.cover-meta{display:grid;grid-template-columns:repeat(5,1fr);gap:1px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.12);margin-top:44px;}
+.cover-meta div{background:var(--deep-blue);padding:16px 18px;}
+.cover-meta .k{font-size:10px;letter-spacing:3px;color:var(--stone);text-transform:uppercase;margin-bottom:6px;}
+.cover-meta .v{font-size:14px;font-weight:bold;color:var(--white);}
+.cover-foot{display:flex;justify-content:space-between;align-items:center;margin-top:40px;font-size:12px;color:var(--stone);letter-spacing:2px;text-transform:uppercase;}
+
+/* ============ LAYOUT GRID ============ */
+.grid{display:grid;grid-template-columns:280px 1fr;min-height:100vh;}
+nav.toc{background:var(--deep-blue);color:var(--white);padding:36px 0;position:sticky;top:0;height:100vh;overflow-y:auto;}
+nav.toc .toc-title{padding:0 26px 14px;font-size:11px;letter-spacing:3px;color:var(--lt-blue);text-transform:uppercase;font-weight:bold;border-bottom:1px solid rgba(255,255,255,.12);margin-bottom:12px;}
+nav.toc a{display:block;padding:7px 26px;color:#c9d3dc;text-decoration:none;font-size:12.5px;line-height:1.4;border-left:3px solid transparent;}
+nav.toc a:hover{background:rgba(54,153,218,.14);color:var(--white);border-left-color:var(--lt-blue);}
+nav.toc a .n{color:var(--lt-blue);font-weight:bold;margin-right:8px;}
+main{padding:56px 64px 80px;max-width:1060px;}
+
+/* ============ SECTION STRUCTURE ============ */
+section{margin-bottom:64px;}
+.sec-eyebrow{font-size:11px;letter-spacing:4px;color:var(--blue);text-transform:uppercase;font-weight:bold;margin-bottom:8px;}
+h2{font-size:30px;color:var(--pavement);margin-bottom:14px;line-height:1.2;}
+h3{font-size:19px;color:var(--pavement);margin:26px 0 10px;}
+h4{font-size:15px;color:var(--blue);margin:20px 0 8px;text-transform:uppercase;letter-spacing:1px;}
+p{margin-bottom:13px;max-width:860px;}
+strong{color:var(--pavement);}
+em{color:var(--slate);}
+ul,ol{margin:0 0 14px 24px;max-width:840px;}
+li{margin-bottom:7px;}
+.lead{font-size:17px;color:var(--slate);line-height:1.7;max-width:860px;margin-bottom:20px;}
+
+/* ============ COMPONENTS ============ */
+.callout{border-left:4px solid var(--blue);background:var(--tint-blue);padding:16px 20px;margin:18px 0;max-width:860px;}
+.callout .c-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:6px;}
+.callout.warn{border-left-color:var(--sev-med);background:#FDF3E7;}
+.callout.warn .c-label{color:var(--sev-med);}
+.callout.key{border-left-color:var(--deep-blue);background:var(--tint-stone);}
+.callout.key .c-label{color:var(--deep-blue);}
+
+.xref{display:inline-block;background:var(--tint-blue);color:var(--blue);font-size:11px;font-weight:bold;letter-spacing:1px;padding:2px 10px;border:1px solid var(--lt-blue);border-radius:10px;white-space:nowrap;}
+
+table{border-collapse:collapse;width:100%;max-width:900px;margin:16px 0 22px;font-size:13.5px;}
+th{background:var(--pavement);color:var(--white);text-align:left;padding:10px 14px;font-size:11px;letter-spacing:2px;text-transform:uppercase;}
+td{padding:10px 14px;border:1px solid var(--rule);vertical-align:top;}
+tr:nth-child(even) td{background:var(--tint-blue);}
+table.neutral tr:nth-child(even) td{background:var(--tint-stone);}
+td .mono{font-family:var(--mono);font-size:12.5px;color:var(--deep-blue);font-weight:bold;}
+
+.stage-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:20px 0;}
+.stage{background:var(--tint-stone);border-top:4px solid var(--lt-blue);padding:14px;font-size:12.5px;}
+.stage .s-num{font-size:22px;font-weight:bold;color:var(--lt-blue);font-style:italic;}
+.stage .s-title{font-weight:bold;margin:6px 0 6px;color:var(--pavement);font-size:13px;}
+
+.scenario{border:1px solid var(--rule);border-left:6px solid var(--blue);padding:20px 24px;margin:22px 0;max-width:900px;background:var(--white);}
+.scenario.adv{border-left-color:var(--deep-blue);}
+.scenario .sc-tag{display:inline-block;font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);padding:3px 12px;margin-bottom:10px;}
+.scenario.adv .sc-tag{background:var(--deep-blue);}
+.scenario h3{margin-top:4px;}
+
+.worked{background:var(--tint-stone);border:1px solid var(--rule);padding:26px 30px;margin:24px 0;max-width:920px;}
+.worked .w-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--white);background:var(--blue);display:inline-block;padding:4px 14px;margin-bottom:14px;}
+.worked .w-step{display:flex;gap:16px;margin-bottom:14px;}
+.worked .w-step .n{flex:0 0 34px;height:34px;border-radius:50%;background:var(--blue);color:var(--white);font-weight:bold;display:flex;align-items:center;justify-content:center;font-size:15px;}
+.worked .w-step .t{flex:1;font-size:14px;}
+.math{font-family:var(--mono);background:var(--white);border:1px solid var(--rule);padding:12px 16px;font-size:13px;color:var(--deep-blue);margin:10px 0;display:block;overflow-x:auto;}
+
+.kpi-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:20px 0;max-width:920px;}
+.kpi{background:var(--white);border:1px solid var(--rule);border-top:4px solid var(--blue);padding:16px;}
+.kpi .k-num{font-size:30px;font-weight:bold;color:var(--blue);line-height:1.1;}
+.kpi .k-cap{font-size:11.5px;color:var(--slate);margin-top:6px;line-height:1.4;}
+
+.glossary dt{font-weight:bold;color:var(--blue);margin-top:14px;font-size:14.5px;}
+.glossary dd{margin-left:0;font-size:13.5px;color:var(--pavement);max-width:840px;}
+
+.ref-block{border:1px solid var(--rule);padding:14px 18px;margin-bottom:10px;max-width:880px;background:var(--white);}
+.ref-block .r-num{color:var(--blue);font-weight:bold;margin-right:10px;}
+.ref-block .r-src{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--slate);}
+.ref-block .r-title{font-weight:bold;font-size:14px;margin:2px 0;}
+.ref-block .r-url{font-family:var(--mono);font-size:12px;color:var(--lt-blue);word-break:break-all;}
+
+/* ============ ANIMATED DIAGRAMS ============ */
+.anim-frame{border:1px solid var(--rule);background:var(--white);padding:22px 24px 14px;margin:22px 0;max-width:920px;}
+.anim-frame .a-title{font-size:11px;letter-spacing:3px;text-transform:uppercase;font-weight:bold;color:var(--blue);margin-bottom:4px;}
+.anim-frame .a-sub{font-size:12.5px;color:var(--slate);margin-bottom:14px;}
+.anim-frame svg{width:100%;height:auto;display:block;}
+.anim-frame .a-caption{font-size:11.5px;color:var(--slate);margin-top:10px;border-top:1px solid var(--rule);padding-top:8px;}
+.anim-badge{display:inline-block;font-size:9px;letter-spacing:2px;color:var(--white);background:var(--lt-blue);padding:2px 8px;margin-left:8px;vertical-align:middle;border-radius:8px;}
+
+/* packet dot travelling the request path */
+@keyframes pkt-req{
+  0%{transform:translate(0,0);opacity:0;}
+  4%{opacity:1;}
+  22%{transform:translate(170px,0);}
+  38%{transform:translate(340px,0);}
+  40%{transform:translate(340px,0);}
+  58%{transform:translate(510px,0);}
+  60%{transform:translate(510px,0);}
+  78%{transform:translate(680px,0);}
+  96%{opacity:1;}
+  100%{transform:translate(680px,0);opacity:0;}
+}
+@keyframes pkt-resp{
+  0%,50%{transform:translate(680px,42px);opacity:0;}
+  54%{opacity:1;}
+  70%{transform:translate(453px,42px);}
+  85%{transform:translate(227px,42px);}
+  96%{opacity:1;}
+  100%{transform:translate(0,42px);opacity:0;}
+}
+.pkt-req{animation:pkt-req 6s linear infinite;}
+.pkt-resp{animation:pkt-resp 6s linear infinite;}
+@keyframes node-pulse{0%,100%{stroke-width:1.5;}50%{stroke-width:3.5;}}
+.node-live rect{animation:node-pulse 3s ease-in-out infinite;}
+
+/* latency ladder bars grow */
+@keyframes bar-grow{from{width:0;}to{width:var(--bw);}}
+.lat-row{display:flex;align-items:center;gap:14px;margin-bottom:9px;max-width:920px;}
+.lat-row .l-label{flex:0 0 300px;font-size:12.5px;text-align:right;color:var(--pavement);}
+.lat-row .l-track{flex:1;background:var(--tint-stone);height:20px;position:relative;}
+.lat-row .l-bar{height:100%;background:var(--blue);width:var(--bw);animation:bar-grow 1.6s ease-out both;}
+.lat-row.hi .l-bar{background:var(--lt-blue);}
+.lat-row .l-val{flex:0 0 110px;font-family:var(--mono);font-size:12px;color:var(--deep-blue);font-weight:bold;}
+
+/* scaling stages cycle-highlight */
+@keyframes stage-cycle{0%,100%{background:var(--tint-stone);border-top-color:var(--stone);}12%,22%{background:var(--tint-blue);border-top-color:var(--blue);}}
+.scale-strip{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin:18px 0;}
+.scale-strip .st{background:var(--tint-stone);border-top:4px solid var(--stone);padding:12px;font-size:11.5px;animation:stage-cycle 12s ease-in-out infinite;}
+.scale-strip .st:nth-child(1){animation-delay:0s;}
+.scale-strip .st:nth-child(2){animation-delay:2s;}
+.scale-strip .st:nth-child(3){animation-delay:4s;}
+.scale-strip .st:nth-child(4){animation-delay:6s;}
+.scale-strip .st:nth-child(5){animation-delay:8s;}
+.scale-strip .st:nth-child(6){animation-delay:10s;}
+.scale-strip .st .t{font-weight:bold;font-size:12px;color:var(--pavement);margin-bottom:4px;}
+
+/* dataflow dash animation for pipeline lines */
+@keyframes dashflow{to{stroke-dashoffset:-40;}}
+.flowline{stroke:#3699DA;stroke-width:2.5;stroke-dasharray:7 5;animation:dashflow 1.4s linear infinite;fill:none;}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none !important;transition:none !important;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media print{
+  *{animation:none !important;}
+  nav.toc{display:none;}
+  .grid{display:block;}
+  main{padding:30px;}
+  .cover{page-break-after:always;}
+  section{page-break-inside:avoid;}
+  .lat-row .l-bar{width:var(--bw);}
+}
+@media (max-width:900px){
+  .grid{grid-template-columns:1fr;}
+  nav.toc{position:static;height:auto;}
+  main{padding:32px 22px;}
+  .cover{padding:36px 26px;}
+  .cover-title{font-size:40px;}
+  .cover-meta{grid-template-columns:repeat(2,1fr);}
+  .stage-grid,.scale-strip,.kpi-row{grid-template-columns:repeat(2,1fr);}
+}
+
+/* ============ VOL 10 SPECIFIC ANIMATIONS ============ */
+/* zero trust: every hop shows a verification pulse */
+@keyframes verify{0%,100%{opacity:.2;}45%,60%{opacity:1;}}
+.vfy1{animation:verify 4.5s ease-in-out infinite;}
+.vfy2{animation:verify 4.5s ease-in-out infinite;animation-delay:.7s;}
+.vfy3{animation:verify 4.5s ease-in-out infinite;animation-delay:1.4s;}
+/* tenant isolation: request routed to its tenant lane */
+@keyframes tlane{0%{transform:translate(0,0);opacity:0;}8%{opacity:1;}40%{transform:translate(190px,0);}50%{transform:translate(190px,0);}85%{transform:translate(430px,var(--ty));opacity:1;}100%{transform:translate(430px,var(--ty));opacity:0;}}
+.tl1{animation:tlane 5s linear infinite;}
+.tl2{animation:tlane 5s linear infinite;animation-delay:2.5s;}
+
+/* ============ TECHNICAL FAMILY RE-SKIN (Fraunces · IBM Plex Sans · JetBrains Mono) ============ */
+:root{
+  --display:'Fraunces','Times New Roman',serif;
+  --body:'IBM Plex Sans','Helvetica Neue',Arial,sans-serif;
+  --mono:'JetBrains Mono','SF Mono',Consolas,monospace;
+}
+body{font-family:var(--body);}
+.cover-volnum,.cover-title,h2,h3,.scenario h3,.worked h3,.kpi .k-num,.stage .s-num,.glossary dt{font-family:var(--display);}
+.cover-title{font-weight:400;letter-spacing:-0.005em;}
+.cover-volnum{font-weight:400;}
+h2,h3{font-weight:500;}
+.cover-subtitle{font-family:var(--display);font-style:italic;font-weight:400;}
+.lead{font-family:var(--display);font-style:italic;color:var(--slate);}
+.cover-series,.cover-vol-badge,.cover-meta .k,.cover-foot,.sec-eyebrow,h4,
+.callout .c-label,.anim-frame .a-title,.anim-badge,nav.toc .toc-title,
+nav.toc a .n,.scenario .sc-tag,.worked .w-label,.xref,.ref-block .r-src,
+.ref-block .r-url,th,thead th,td .mono,.math{font-family:var(--mono);}
+</style>
+</head>
+<body>
+
+<div class="cover">
+  <div class="cover-top">
+    <div class="cover-series">Self-Learning Primer Series &middot; System Design</div>
+    <div class="cover-vol-badge">Volume 10 &middot; of 14</div>
+  </div>
+  <div class="cover-mid">
+    <div class="cover-volnum">10</div>
+    <div class="cover-title">Security &amp; Multi-tenancy</div>
+    <div class="cover-subtitle">Keeping tenants and secrets apart &mdash; identity, zero trust, data protection, and isolation</div>
+    <p class="cover-lead">Security is not a layer bolted onto an architecture; it is a set of architectural properties &mdash; who can be identified, what they can touch, what a breach can reach, and what can be proven afterwards. This volume covers identity and authorization at estate scale, secrets and keys, zero-trust posture, the data-protection toolkit, tenancy isolation models from shared-everything to cell-per-tenant, and the auditability that regulated platforms owe their supervisors. The governance clause of the series throughline, given its enforcement layer.</p>
+    <div class="cover-throughline">Every design is a trade-off made explicit &mdash; scale nothing you can't observe, fail nothing you can't recover, and automate nothing you can't govern.</div>
+  </div>
+  <div>
+    <div class="cover-meta">
+      <div><div class="k">Volume</div><div class="v">10 of 14</div></div>
+      <div><div class="k">Domain</div><div class="v">System Design</div></div>
+      <div><div class="k">Audience</div><div class="v">Consultants &amp; Architects</div></div>
+      <div><div class="k">Version</div><div class="v">1.0 &middot; Jul 2026</div></div>
+      <div><div class="k">Reading Time</div><div class="v">~60 minutes</div></div>
+    </div>
+    <div class="cover-foot"><span>Self-Learning Primer Series</span><span>Scroll to begin &darr;</span></div>
+  </div>
+</div>
+
+<div class="grid">
+<nav class="toc">
+  <div class="toc-title">Contents</div>
+  <a href="#s01"><span class="n">01</span>Security as System Design</a>
+  <a href="#s02"><span class="n">02</span>Identity &amp; Authentication</a>
+  <a href="#s03"><span class="n">03</span>Authorization at Scale</a>
+  <a href="#s04"><span class="n">04</span>Secrets &amp; Keys</a>
+  <a href="#s05"><span class="n">05</span>Zero Trust</a>
+  <a href="#s06"><span class="n">06</span>Data Protection</a>
+  <a href="#s07"><span class="n">07</span>Multi-tenancy Isolation</a>
+  <a href="#s08"><span class="n">08</span>Auditability &amp; Non-repudiation</a>
+  <a href="#s09"><span class="n">09</span>Threat Modeling</a>
+  <a href="#s10"><span class="n">10</span>Worked Example A &middot; RBAC &amp; SoD</a>
+  <a href="#s11"><span class="n">11</span>Worked Example B &middot; Tenant Isolation</a>
+  <a href="#s12"><span class="n">12</span>Worked Example C &middot; Securing the Payment API</a>
+  <a href="#s13"><span class="n">13</span>The Consultant's Lens</a>
+  <a href="#s14"><span class="n">14</span>Glossary</a>
+  <a href="#s15"><span class="n">15</span>References &amp; Reading Order</a>
+</nav>
+
+<main>
+
+<section id="s01">
+  <div class="sec-eyebrow">Section 01</div>
+  <h2>Security as System Design</h2>
+  <p class="lead">Every volume so far made security decisions without the word: Vol 02 authenticated at the gateway, Vol 03 locked archives, Vol 07's mesh carried mTLS, Vol 08 bounded blast radii. This volume makes the decisions explicit &mdash; because implicit security is the kind that fails audits and breaches alike.</p>
+  <ul>
+    <li><strong>Four questions structure the whole field:</strong> <em>Who is this?</em> (identity, Section 02) &middot; <em>What may they do?</em> (authorization, 03) &middot; <em>What can a compromise reach?</em> (containment: zero trust, data protection, tenancy &mdash; 05&ndash;07; Vol 08's blast-radius thinking with an adversary) &middot; <em>What can we prove?</em> (audit, 08).</li>
+    <li><strong>Design principles that recur:</strong> least privilege (grants match need, reviewed), defense in depth (no single control is load-bearing), secure by default (the unconfigured path is the safe path), and fail closed for security controls &mdash; Vol 08's fail-open/closed decision, where security's default answer is usually the strict one.</li>
+    <li><strong>The adversary changes the failure model:</strong> Vol 08's failures were indifferent; attackers are adaptive &mdash; they find the untested path, the emergency bypass, the forgotten test endpoint. Security review is therefore about the <em>whole</em> reachable surface, not the happy path (Section 09's method).</li>
+  </ul>
+</section>
+
+<section id="s02">
+  <div class="sec-eyebrow">Section 02</div>
+  <h2>Identity &amp; Authentication</h2>
+  <p class="lead">Everything acting in the estate &mdash; humans, services, workloads, partners &mdash; needs an identity that can be verified, rotated, and revoked. Modern architecture standardizes on tokens issued by identity providers, verified everywhere.</p>
+  <table>
+    <tr><th>Actor</th><th>Mechanism</th><th>Notes</th></tr>
+    <tr><td><strong>Humans (workforce)</strong></td><td>SSO via OIDC/SAML to the enterprise IdP; MFA mandatory; session policies by risk</td><td>Joiner-mover-leaver automation is the control that fails most often &mdash; orphaned access is finding #1 in most reviews</td></tr>
+    <tr><td><strong>Client applications / partners</strong></td><td>OAuth2 (client credentials for machine-to-machine); mTLS for high-assurance partners (Vol 02)</td><td>Token scopes narrow, lifetimes short, refresh governed</td></tr>
+    <tr><td><strong>Services / workloads</strong></td><td>Platform-issued workload identity (mesh certificates, cloud IAM roles) &mdash; no shared secrets between services</td><td>The mesh (Vol 07) makes per-workload mTLS identity nearly free; use it</td></tr>
+  </table>
+  <ul>
+    <li><strong>Verify tokens at every hop, not just the edge:</strong> the gateway authenticates (Vol 02), but services re-verify the token (signature, expiry, audience) rather than trusting "it came from inside" &mdash; Section 05's stance in miniature.</li>
+    <li><strong>Propagate identity, don't launder it:</strong> the end-user's identity travels with the request (token exchange / on-behalf-of patterns) so downstream authorization and audit see the human, not just the calling service. Systems that collapse everything to a powerful service account make Section 08 impossible.</li>
+  </ul>
+</section>
+
+<section id="s03">
+  <div class="sec-eyebrow">Section 03</div>
+  <h2>Authorization at Scale</h2>
+  <p class="lead">Authentication says who; authorization says what. At estate scale the question is where the rules live, how they compose, and how you prove they were enforced.</p>
+  <table class="neutral">
+    <tr><th>Model</th><th>Grants by</th><th>Strong at</th><th>Strains when</th></tr>
+    <tr><td><strong>RBAC</strong></td><td>Roles bundling permissions</td><td>Legibility, certification, SoD expression</td><td>Role explosion as exceptions multiply</td></tr>
+    <tr><td><strong>ABAC</strong></td><td>Attributes of subject, resource, context (market, sensitivity, time)</td><td>Fine-grained, policy-as-rules</td><td>Auditing "who can do X" requires evaluation, not lookup</td></tr>
+    <tr><td><strong>ReBAC</strong></td><td>Relationships (owner-of, member-of, assigned-to)</td><td>Sharing/collaboration graphs, per-object access</td><td>Modeling discipline; graph queries at check time</td></tr>
+  </table>
+  <ul>
+    <li><strong>The practical estate pattern is layered:</strong> RBAC for coarse entitlements (certifiable by business owners), ABAC conditions for context (data residency, sensitivity tiers &mdash; Vol 03's markets reappear as policy attributes), ReBAC where object-level assignment matters (cases assigned to investigators).</li>
+    <li><strong>Centralize policy, distribute enforcement:</strong> policy-as-code in a decision engine (versioned, tested, reviewed like code); enforcement points at the gateway (coarse, Vol 02) and in services (fine, near the data &mdash; the split Vol 02 promised). The decision log &mdash; who asked, what was decided, under which policy version &mdash; is Section 08 fuel.</li>
+    <li><strong>Segregation of duties is authorization's compliance face:</strong> maker&ndash;checker on consequential actions, expressed as policy (the requester cannot be the approver) and enforced transactionally where it counts &mdash; Vol 03's serializable four-eyes was SoD's storage half; this is its policy half.</li>
+  </ul>
+</section>
+
+<section id="s04">
+  <div class="sec-eyebrow">Section 04</div>
+  <h2>Secrets &amp; Keys</h2>
+  <p class="lead">Secrets (credentials, API keys) and cryptographic keys are the estate's crown jewels and its most-leaked artefacts. The design goal: no secret in code, config files, or tickets &mdash; and every secret rotatable without a change freeze.</p>
+  <ul>
+    <li><strong>Central secrets management:</strong> a vault-class service issues secrets at runtime to authenticated workloads (Section 02's identities are the precondition), with leases, rotation, and access logs. Short-lived, dynamically-issued credentials beat long-lived static ones &mdash; the leak's half-life shrinks from years to minutes.</li>
+    <li><strong>Key management with hierarchy:</strong> HSM-backed or KMS root keys wrapping data keys (envelope encryption); rotation as procedure, not crisis; crypto-agility (algorithms and key sizes swappable &mdash; the post-quantum migration will test everyone's inventory). Key ceremonies, custodianship, and split knowledge for the roots that guard payment infrastructure.</li>
+    <li><strong>The audit findings that repeat:</strong> secrets in source control history (scanning + revocation drills), the "break-glass" account with no session recording, service credentials shared across environments, and rotation policies that exist but have never run. Each is a one-question check on an engagement.</li>
+  </ul>
+</section>
+
+<section id="s05">
+  <div class="sec-eyebrow">Section 05</div>
+  <h2>Zero Trust <span class="anim-badge">Animated</span></h2>
+  <p class="lead">The perimeter model &mdash; hard shell, trusted interior &mdash; fails the moment anything inside is compromised, which Vol 08's taxonomy says to assume. Zero trust replaces location-based trust with per-request verification: every call authenticated, authorized, and encrypted, regardless of network position.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">Every Hop Verifies</div>
+    <div class="a-sub">The request's identity and authorization are checked at each boundary (pulsing checks) &mdash; a compromised interior node gains no free lateral movement.</div>
+    <svg viewBox="0 0 860 190" xmlns="http://www.w3.org/2000/svg" aria-label="Animated zero trust verification at every hop">
+      <g><rect x="60" y="70" width="110" height="56" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1.5"/><text x="115" y="94" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">CLIENT</text><text x="115" y="110" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">user token</text></g>
+      <g><rect x="280" y="70" width="120" height="56" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/><text x="340" y="94" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">GATEWAY</text><text x="340" y="110" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">authn + coarse authz</text></g>
+      <g><rect x="510" y="70" width="120" height="56" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/><text x="570" y="94" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">SERVICE A</text><text x="570" y="110" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">mTLS + token verify</text></g>
+      <g><rect x="740" y="70" width="110" height="56" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/><text x="795" y="94" font-family="Arial" font-size="11" font-weight="bold" fill="#404040" text-anchor="middle">DATA</text><text x="795" y="110" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">fine authz + policy</text></g>
+      <line x1="170" y1="98" x2="280" y2="98" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="400" y1="98" x2="510" y2="98" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="630" y1="98" x2="740" y2="98" stroke="#D6DCEA" stroke-width="2"/>
+      <g class="vfy1"><circle cx="225" cy="98" r="13" fill="#007CC3"/><text x="225" y="103" font-family="Arial" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">&#10003;</text></g>
+      <g class="vfy2"><circle cx="455" cy="98" r="13" fill="#007CC3"/><text x="455" y="103" font-family="Arial" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">&#10003;</text></g>
+      <g class="vfy3"><circle cx="685" cy="98" r="13" fill="#007CC3"/><text x="685" y="103" font-family="Arial" font-size="12" font-weight="bold" fill="#FFFFFF" text-anchor="middle">&#10003;</text></g>
+      <text x="60" y="165" font-family="Arial" font-size="10" fill="#6D6E71">Identity travels end-to-end (Section 02); each check is logged (Section 08). "Inside the network" confers nothing.</text>
+    </svg>
+    <div class="a-caption">The building blocks are already installed: gateway authn (Vol 02), mesh mTLS (Vol 07), policy enforcement near data (Section 03). Zero trust is those pieces plus the refusal to exempt internal traffic.</div>
+  </div>
+
+  <ul>
+    <li><strong>Practical sequencing for a real estate:</strong> inventory identities and flows first; mTLS everywhere via the mesh; kill shared service accounts; move authorization decisions to policy-as-code; then tighten network segmentation from "trusted zones" to per-service allow-lists (micro-segmentation) &mdash; each step valuable alone, which is what makes the journey fundable.</li>
+    <li><strong>Zero trust composes with containment:</strong> Vol 07's cells and Vol 08's bulkheads bound what a compromised identity can reach even <em>after</em> a verification failure &mdash; defense in depth as architecture, not slogan.</li>
+  </ul>
+</section>
+
+<section id="s06">
+  <div class="sec-eyebrow">Section 06</div>
+  <h2>Data Protection</h2>
+  <p class="lead">Data protection is layered controls matched to data classes &mdash; because "encrypt everything" is table stakes, and the differences between mechanisms are where designs succeed or leak.</p>
+  <table>
+    <tr><th>Control</th><th>Protects against</th><th>Doesn't protect against</th><th>Notes</th></tr>
+    <tr><td><strong>TLS in transit</strong> (Vol 02)</td><td>Network interception</td><td>Compromised endpoints</td><td>Universal; mTLS adds peer identity</td></tr>
+    <tr><td><strong>Encryption at rest</strong></td><td>Stolen disks, snapshot exfiltration</td><td>Anyone with query access &mdash; the app reads plaintext</td><td>Necessary, wildly insufficient alone; envelope keys per Section 04</td></tr>
+    <tr><td><strong>Field-level encryption</strong></td><td>DB-level compromise, over-broad DBA access</td><td>Application-layer compromise</td><td>Costs queryability on those fields &mdash; choose fields, not tables</td></tr>
+    <tr><td><strong>Tokenization</strong></td><td>Exposure of the real value (PANs, identifiers) across systems</td><td>Compromise of the token vault itself</td><td>Shrinks compliance scope dramatically (PCI's favourite pattern)</td></tr>
+    <tr><td><strong>Masking / redaction</strong></td><td>Over-exposure in UIs, logs (Vol 09), lower environments</td><td>Determined insiders with raw access</td><td>Production data in test environments is a finding, not a convenience</td></tr>
+  </table>
+  <ul>
+    <li><strong>Start from classification, or the controls float:</strong> a data map (what classes, where, whose &mdash; Vol 03's ownership map with sensitivity columns) drives which control applies where; residency rules (Vol 03's markets) and retention/erasure obligations attach here too.</li>
+    <li><strong>Erasure meets immutability:</strong> right-to-erasure vs. Vol 03's WORM archives &mdash; resolved by design: personal data referenced by token/key, erasure implemented as key destruction (crypto-shredding) where the record itself must persist. A seam to design early; retrofits are grim.</li>
+  </ul>
+</section>
+
+<section id="s07">
+  <div class="sec-eyebrow">Section 07</div>
+  <h2>Multi-tenancy Isolation <span class="anim-badge">Animated</span></h2>
+  <p class="lead">Multi-tenancy is one platform serving many customers whose data and performance must not mingle. The isolation models form a ladder &mdash; cost-efficiency at the bottom, assurance at the top &mdash; and serious platforms mix rungs by tenant tier.</p>
+
+  <div class="anim-frame">
+    <div class="a-title">Isolation as Routing + Boundaries</div>
+    <div class="a-sub">Requests carry tenant context; the platform routes each to its tenant's lane &mdash; how thick the lane walls are is the isolation model.</div>
+    <svg viewBox="0 0 860 210" xmlns="http://www.w3.org/2000/svg" aria-label="Animated tenant requests routed to isolated lanes">
+      <g><rect x="60" y="80" width="110" height="50" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1.5"/><text x="115" y="101" font-family="Arial" font-size="10.5" font-weight="bold" fill="#404040" text-anchor="middle">REQUESTS</text><text x="115" y="117" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">tenant in token</text></g>
+      <g><rect x="280" y="75" width="130" height="60" fill="#E6F2FA" stroke="#007CC3" stroke-width="1.5"/><text x="345" y="99" font-family="Arial" font-size="10.5" font-weight="bold" fill="#404040" text-anchor="middle">TENANT ROUTER</text><text x="345" y="115" font-family="Arial" font-size="9" fill="#6D6E71" text-anchor="middle">context &rarr; lane</text></g>
+      <g><rect x="530" y="20" width="270" height="50" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1.5"/><text x="665" y="41" font-family="Arial" font-size="10" font-weight="bold" fill="#404040" text-anchor="middle">TENANT A &mdash; dedicated cell</text><text x="665" y="57" font-family="Arial" font-size="8.5" fill="#6D6E71" text-anchor="middle">own compute + own store (top rung)</text></g>
+      <g><rect x="530" y="85" width="270" height="50" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1.5"/><text x="665" y="106" font-family="Arial" font-size="10" font-weight="bold" fill="#404040" text-anchor="middle">TENANTS B&ndash;F &mdash; pooled, partitioned</text><text x="665" y="122" font-family="Arial" font-size="8.5" fill="#6D6E71" text-anchor="middle">shared compute, per-tenant schemas + quotas</text></g>
+      <g><rect x="530" y="150" width="270" height="50" fill="#F0F0F1" stroke="#6D6E71" stroke-width="1.5"/><text x="665" y="171" font-family="Arial" font-size="10" font-weight="bold" fill="#404040" text-anchor="middle">TENANTS G&ndash;Z &mdash; shared rows</text><text x="665" y="187" font-family="Arial" font-size="8.5" fill="#6D6E71" text-anchor="middle">tenant_id column + row-level policy (bottom rung)</text></g>
+      <line x1="170" y1="105" x2="280" y2="105" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="410" y1="90" x2="530" y2="45" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="410" y1="105" x2="530" y2="110" stroke="#D6DCEA" stroke-width="2"/>
+      <line x1="410" y1="120" x2="530" y2="175" stroke="#D6DCEA" stroke-width="2"/>
+      <g class="tl1" style="--ty:-60px"><circle cx="180" cy="105" r="6" fill="#007CC3"/></g>
+      <g class="tl2" style="--ty:5px"><circle cx="180" cy="105" r="6" fill="#3699DA"/></g>
+    </svg>
+    <div class="a-caption">Vol 07's cells reappear as the top rung &mdash; the scale unit, the blast-radius unit, and the isolation unit are the same structure. Tiering tenants across rungs is how the economics work.</div>
+  </div>
+
+  <table class="neutral">
+    <tr><th>Rung</th><th>Isolation mechanism</th><th>Trade</th></tr>
+    <tr><td><strong>Shared rows</strong></td><td><span class="mono" style="font-family:var(--mono);">tenant_id</span> on every table + enforced row-level security; per-tenant quotas (Vol 08 bulkheads)</td><td>Cheapest; one policy bug from cross-tenant exposure &mdash; RLS must be database-enforced, tested, and unbypassable by app code</td></tr>
+    <tr><td><strong>Schema / database per tenant</strong></td><td>Structural data separation on shared compute</td><td>Stronger data story; migration and connection-fan-out overhead grows with tenant count</td></tr>
+    <tr><td><strong>Cell / stack per tenant</strong></td><td>Dedicated compute + store (Vol 07's cell, population = 1)</td><td>Maximum assurance and per-tenant residency/keys; maximum cost &mdash; reserved for the tier that pays for it</td></tr>
+  </table>
+  <ul>
+    <li><strong>Noisy-neighbour control is part of isolation:</strong> per-tenant rate limits, quotas, and shuffle-sharding (Vol 08) &mdash; performance isolation failures are tenant-trust failures even when no data leaks.</li>
+    <li><strong>Per-tenant keys raise the ceiling:</strong> tenant-specific encryption keys (Section 04) make "your data is cryptographically yours" literal, and offboarding = key destruction (Section 06's crypto-shredding).</li>
+    <li><strong>The test that matters:</strong> a written answer to "show me how tenant A cannot read tenant B, at each layer" &mdash; token, policy, query, storage, backup, logs (Vol 09's scopes). The layer everyone forgets: logs and traces.</li>
+  </ul>
+</section>
+
+<section id="s08">
+  <div class="sec-eyebrow">Section 08</div>
+  <h2>Auditability &amp; Non-repudiation</h2>
+  <p class="lead">Regulated platforms owe an answer to "who did what, when, under what authority &mdash; and prove the record wasn't altered." That answer is designed, not exported.</p>
+  <ul>
+    <li><strong>The audit event contract:</strong> every consequential action emits who (end-user identity &mdash; Section 02's propagation pays here), what, when, on which object, under which policy version (Section 03's decision log), with outcome &mdash; append-only, clock-disciplined (Vol 06's event-time honesty), correlated by the same IDs as Vol 09's traces.</li>
+    <li><strong>Tamper-evidence proportional to stakes:</strong> Vol 03's toolkit &mdash; WORM storage, hash-chaining, external anchoring for the highest tier. Non-repudiation for the most consequential actions (SAR submission, payment release) can add per-action signing with the actor's key.</li>
+    <li><strong>Privileged access is the audit's sharpest edge:</strong> admin and break-glass actions recorded at session level, dual-controlled, time-boxed, and reviewed &mdash; the accounts that can alter the audit trail are the ones the audit trail exists for.</li>
+  </ul>
+</section>
+
+<section id="s09">
+  <div class="sec-eyebrow">Section 09</div>
+  <h2>Threat Modeling</h2>
+  <p class="lead">Threat modeling is Vol 08's FMEA with an adversary: enumerate what can be made to go wrong, by whom, and which control answers it &mdash; before the pen test finds it for you.</p>
+  <ul>
+    <li><strong>The lightweight method that sticks:</strong> draw the data-flow diagram (the Vol 01 canonical shape plus trust boundaries); at each boundary walk the classic threat categories &mdash; spoofing (Section 02), tampering (Sections 06/08), repudiation (08), information disclosure (06/07), denial of service (Vol 08's shedding), elevation of privilege (03/04); record threat &rarr; control &rarr; residual. An afternoon per system, refreshed on major change.</li>
+    <li><strong>Prioritize by reachability and blast radius,</strong> not by taxonomy completeness &mdash; the internet-facing payment API's boundaries outrank the internal reporting tool's, and the tenancy boundary (Section 07) outranks almost everything on a shared platform.</li>
+    <li><strong>The output is a living register</strong> joined to Vol 08's failure-mode register &mdash; one table of "ways this system disappoints us," accidental and adversarial, each with a mechanism and a last-exercised date. Red-team findings and incident learnings (Vol 08, Section 08) feed it.</li>
+  </ul>
+</section>
+
+<section id="s10">
+  <div class="sec-eyebrow">Section 10</div>
+  <h2>Worked Example A &middot; RBAC &amp; SoD for the Case Platform</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Access Design</span>
+    <h3>The brief</h3>
+    <p>Design the authorization model for the investigations platform (Vols 03/07): analysts, senior investigators, QA reviewers, MLRO delegates, and platform admins, across 12 markets with residency constraints &mdash; with four-eyes on SAR decisions enforced end to end and the whole thing certifiable quarterly.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Roles from the operating model, not the org chart (Section 03).</strong> Five functional roles with permission bundles stated in business language ("triage alerts", "approve SAR filing") &mdash; certifiable by the compliance owner without an engineering translator. Role count held down by pushing variation to attributes, not new roles.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>ABAC for market and sensitivity.</strong> Conditions on every grant: <span style="font-family:var(--mono);">user.markets &supe; case.market</span>; high-sensitivity case classes (internal-party cases) gated by an additional attribute. The Vol 03 residency partitioning gets its access-layer twin &mdash; the two in-country deployments enforce market scoping structurally as well as logically.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>SoD as policy + transaction.</strong> Policy layer: SAR approver &ne; SAR drafter, QA reviewer &ne; investigating analyst &mdash; expressed in the policy engine, evaluated with both identities present. Storage layer: the Vol 03 serializable four-eyes transaction remains &mdash; defense in depth means the invariant holds even if a policy misconfiguration slips. ReBAC handles assignment: only the assigned investigator (and their team lead) act on a case.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Make it certifiable and auditable.</strong> Quarterly access review generated from the role model (who holds what, versus HR function &mdash; the joiner-mover-leaver reconciliation); every authorization decision logged with policy version (Section 08); break-glass role (incident access) session-recorded, auto-expiring, dual-approved. The audit answer to "could analyst X approve their own SAR?" is a policy query plus a decision-log query &mdash; minutes, not a project.</div></div>
+  </div>
+</section>
+
+<section id="s11">
+  <div class="sec-eyebrow">Section 11</div>
+  <h2>Worked Example B &middot; Tenant Isolation for a SaaS FinCrime Platform</h2>
+  <div class="scenario">
+    <span class="sc-tag">Scenario &middot; Tenancy Design</span>
+    <h3>The brief</h3>
+    <p>A monitoring platform is being productized as SaaS for mid-tier banks: 40 tenants projected &mdash; two systemically large, a dozen mid-size, the rest small. Some tenants demand in-country data and dedicated keys. Design the isolation architecture and the pitch-ready isolation statement.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Tier the rungs to the tenants (Section 07).</strong> The two large banks: dedicated cells (own compute, own stores, own keys &mdash; and their residency demands become cell placement). Mid-size: pooled compute with schema-per-tenant and per-tenant keys. Small: shared-row with database-enforced RLS and quotas. One platform codebase, three deployment shapes &mdash; Vol 07's cell template doing triple duty.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Tenant context as a first-class invariant.</strong> Tenant ID bound into the token at authentication, carried in every call, event (Vol 05 headers), and log line (Vol 09) &mdash; and <em>derived server-side from identity, never accepted from client input</em>. The classic cross-tenant bug (tenant ID as a request parameter) is designed out, and the code path that could reintroduce it fails closed.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>The layer-by-layer isolation proof (Section 07's test).</strong> A standing document: token (tenant bound at issue) &rarr; policy (every decision includes tenant match) &rarr; query (RLS / schema / cell) &rarr; storage (per-tenant keys where tiered) &rarr; backups (tenant-scoped restore tested &mdash; the drill from Vol 08 gains a tenancy clause) &rarr; observability (tenant-scoped log and trace access; the support engineer's view is itself tenant-filtered). This document <em>is</em> the security section of the sales pack.</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>Performance isolation with teeth.</strong> Per-tenant rate limits and consumer quotas (Vol 08 bulkheads); the shared tiers shuffle-sharded so one tenant's list-update surge (Vol 05's rescreen) degrades a sliver, not the pool; per-tenant SLO reporting (Vol 09) so "your monitoring met its detection SLA" is a per-tenant artefact &mdash; which for this product is the service.</div></div>
+    <div class="w-step"><div class="n">5</div><div class="t"><strong>Offboarding as a designed feature.</strong> Contract exit = export in documented format + key destruction (crypto-shred) + evidenced deletion attestation. The tenants' regulators ask; the platform now has the answer scripted.</div></div>
+  </div>
+</section>
+
+<section id="s12">
+  <div class="sec-eyebrow">Section 12</div>
+  <h2>Worked Example C &middot; Securing the Payment API End to End</h2>
+  <div class="scenario adv">
+    <span class="sc-tag">Scenario &middot; Threat-Driven Review</span>
+    <h3>The brief</h3>
+    <p>Run the Section 09 method over the payment platform's external surface: corporate ERP clients &rarr; gateway &rarr; cells &rarr; scheme. Produce the boundary-by-boundary control map and the residual register.</p>
+  </div>
+  <div class="worked">
+    <div class="w-label">Walkthrough</div>
+    <div class="w-step"><div class="n">1</div><div class="t"><strong>Boundary 1: internet &rarr; gateway.</strong> Spoofing: mTLS for ERP clients + OAuth2 client credentials (two factors of machine identity). Tampering: TLS 1.3, signed webhooks outbound (Vol 02). DoS: CDN/WAF absorption (Vol 02) + per-client rate limits (Vol 08's shed order behind them). Disclosure: no sensitive data in URLs; error envelopes that don't leak internals.</div></div>
+    <div class="w-step"><div class="n">2</div><div class="t"><strong>Boundary 2: gateway &rarr; cells.</strong> Zero-trust interior (Section 05): mesh mTLS, token exchange preserving the client identity, cell router validating tenant/client-to-cell binding &mdash; a stolen internal foothold cannot address another cell's clients (isolation + zero trust composing). Elevation: no shared service accounts; per-workload identities with least-privilege store access.</div></div>
+    <div class="w-step"><div class="n">3</div><div class="t"><strong>Boundary 3: the money-moving actions.</strong> Repudiation: instruction acceptance and release are audit events with client identity, idempotency key, and policy version (Section 08) &mdash; the non-repudiation pack for disputes. Tampering-in-time: the saga state transitions (Vol 06) are append-logged; an altered instruction is detectable by hash chain. Insider risk: release above threshold requires SoD approval (Worked A's machinery, reused).</div></div>
+    <div class="w-step"><div class="n">4</div><div class="t"><strong>The residual register, honestly.</strong> Compromised ERP client credentials (mitigated by anomaly velocity limits + client notification; residual: fraudulent-but-authenticated instructions inside limits &mdash; owned by fraud monitoring, cross-referenced); scheme-side compromise (out of scope, contractual); the break-glass path (session-recorded, dual-controlled &mdash; residual: collusion, accepted with review cadence). Signed, dated, revisited &mdash; the Vol 08 register's adversarial twin, one table now.</div></div>
+  </div>
+</section>
+
+<section id="s13">
+  <div class="sec-eyebrow">Section 13</div>
+  <h2>The Consultant's Lens</h2>
+  <p class="lead">Five questions that locate an estate's security architecture in one meeting.</p>
+  <table>
+    <tr><th>#</th><th>The question</th><th>What it exposes</th></tr>
+    <tr><td>1</td><td>"When service A calls service B, what identity does B see &mdash; the service, or the human who started it?"</td><td>Identity propagation vs. laundering; whether audit can ever name actors</td></tr>
+    <tr><td>2</td><td>"Show me how tenant A cannot read tenant B &mdash; at token, policy, query, storage, backup, and logs."</td><td>The isolation proof, or the RLS hope; the logs layer is the usual gap</td></tr>
+    <tr><td>3</td><td>"Where do your services get their credentials, and when did they last rotate?"</td><td>Secrets hygiene; the static-credential half-life problem</td></tr>
+    <tr><td>4</td><td>"Who can approve their own consequential action, and how would you detect it?"</td><td>SoD enforcement depth &mdash; policy only, or policy + transaction + audit</td></tr>
+    <tr><td>5</td><td>"What did your last threat model change about the design?"</td><td>Threat modeling as design input vs. compliance ritual</td></tr>
+  </table>
+</section>
+
+<section id="s14">
+  <div class="sec-eyebrow">Section 14</div>
+  <h2>Glossary</h2>
+  <dl class="glossary">
+    <dt>ABAC / RBAC / ReBAC</dt><dd>Authorization by attributes, roles, or relationships; layered in practice.</dd>
+    <dt>Break-glass access</dt><dd>Emergency privileged access: dual-approved, session-recorded, time-boxed, reviewed.</dd>
+    <dt>Crypto-shredding</dt><dd>Erasure by destroying the encryption key, reconciling deletion duties with immutable storage.</dd>
+    <dt>Envelope encryption</dt><dd>Data keys wrapped by higher-level keys (KMS/HSM roots), enabling rotation and scoped compromise.</dd>
+    <dt>Least privilege</dt><dd>Grants sized to need, reviewed on cadence; the principle behind role design and workload identity.</dd>
+    <dt>mTLS / workload identity</dt><dd>Mutual certificate authentication; platform-issued per-service identity replacing shared secrets.</dd>
+    <dt>Non-repudiation</dt><dd>Evidence binding an action to an actor such that it cannot credibly be denied.</dd>
+    <dt>Policy-as-code</dt><dd>Authorization rules versioned, tested, and evaluated by a decision engine, with logged decisions.</dd>
+    <dt>Row-level security (RLS)</dt><dd>Database-enforced per-row access predicates; the shared-row tenancy rung's load-bearing control.</dd>
+    <dt>Segregation of duties (SoD)</dt><dd>No single actor completes a consequential action alone; maker&ndash;checker as policy and transaction.</dd>
+    <dt>Threat modeling</dt><dd>Structured enumeration of adversarial failure modes at trust boundaries, each mapped to a control and residual.</dd>
+    <dt>Tokenization</dt><dd>Substituting sensitive values with vault-mapped tokens, shrinking exposure and compliance scope.</dd>
+    <dt>Zero trust</dt><dd>Per-request verification of identity, authorization, and encryption regardless of network location.</dd>
+  </dl>
+</section>
+
+<section id="s15">
+  <div class="sec-eyebrow">Section 15</div>
+  <h2>References &amp; Reading Order</h2>
+  <p class="lead">Order: 1&ndash;2 for the architectural frame, 3&ndash;5 for identity and policy, 6&ndash;7 for tenancy and threats.</p>
+  <div class="ref-block"><span class="r-num">01</span><span class="r-src">NIST</span><div class="r-title">SP 800-207: Zero Trust Architecture</div><div class="r-url">nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-207.pdf</div></div>
+  <div class="ref-block"><span class="r-num">02</span><span class="r-src">Google</span><div class="r-title">BeyondCorp papers &mdash; zero trust in production practice</div><div class="r-url">cloud.google.com/beyondcorp</div></div>
+  <div class="ref-block"><span class="r-num">03</span><span class="r-src">IETF / OAuth WG</span><div class="r-title">RFC 6749 (OAuth2), OIDC Core, and RFC 8693 (Token Exchange &mdash; identity propagation)</div><div class="r-url">datatracker.ietf.org/doc/html/rfc8693</div></div>
+  <div class="ref-block"><span class="r-num">04</span><span class="r-src">OWASP</span><div class="r-title">API Security Top 10 &amp; Application Security Verification Standard</div><div class="r-url">owasp.org/API-Security</div></div>
+  <div class="ref-block"><span class="r-num">05</span><span class="r-src">SPIFFE / OPA Projects</span><div class="r-title">Workload identity (SPIFFE/SPIRE) and policy-as-code (Open Policy Agent) documentation</div><div class="r-url">spiffe.io/docs</div></div>
+  <div class="ref-block"><span class="r-num">06</span><span class="r-src">AWS SaaS Factory</span><div class="r-title">Multi-tenant SaaS Architecture &mdash; tenant isolation strategies whitepaper</div><div class="r-url">docs.aws.amazon.com/whitepapers/latest/saas-architecture-fundamentals/tenant-isolation.html</div></div>
+  <div class="ref-block"><span class="r-num">07</span><span class="r-src">Shostack</span><div class="r-title">Threat Modeling: Designing for Security &mdash; the STRIDE-style method, practically</div><div class="r-url">threatmodelingbook.com</div></div>
+  <div class="callout" style="margin-top:20px;">
+    <div class="c-label">Next in the series</div>
+    <strong>Volume 11 &middot; AI Infrastructure &amp; Model Serving</strong> &mdash; the AI arc opens: what it takes to serve models in production &mdash; inference architecture, GPU economics, batching and caching for models, the latency/throughput/cost triangle, and on-premises versus API trade-offs.
+  </div>
+</section>
+
+<div style="border-top:1px solid var(--rule);padding-top:18px;margin-top:40px;font-size:11px;color:var(--slate);letter-spacing:2px;text-transform:uppercase;">
+  System Design Series &middot; Vol 10 of 14 &middot; Security &amp; Multi-tenancy
+</div>
+
+</main>
+</div>
+<footer style="background:#182534;color:#A7A9AC;padding:26px 40px;font-size:12px;letter-spacing:1px;text-align:center;font-family:var(--mono,'JetBrains Mono',monospace);">Infosys Consulting&nbsp;·&nbsp;System Design Series&nbsp;·&nbsp;Vol. 10 of 14 — Security &amp; Multi-tenancy&nbsp;·&nbsp;<a href="index.html" style="color:#3699DA;text-decoration:none;">Series index →</a></footer>
+</body>
+</html>
